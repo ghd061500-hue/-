@@ -3,6 +3,8 @@
 구조 요약
 - 무료 맛보기 1회: 위험도/점수 + 2줄 요약만 공개 (HMAC 서명 쿠키로 1회 제한)
 - 유료 열람: 3,900원 1회 정밀 리포트 / 4,900원 30일 무제한 패스
+- 결제: 페이앱(PayApp) REST API v2 — payrequest로 결제창을 만들고, feedbackurl 웹노티로
+  승인 결과를 받아 SQLite 주문 기록에 반영한다. 결제창 복귀 후에는 status API로 이용권을 발급한다.
 - 패스는 HMAC 서명 토큰(쿠키 + X-Pass-Token)으로 발급되어 Render가 재시작해도 유지된다.
 """
 
@@ -13,11 +15,14 @@ import json
 import os
 import re
 import secrets
+import sqlite3
 import threading
 import time
+from datetime import datetime, timedelta, timezone
+from urllib.parse import parse_qs, quote
 
 import requests
-from flask import Flask, jsonify, make_response, request, send_from_directory
+from flask import Flask, jsonify, make_response, redirect, request, send_from_directory
 
 app = Flask(__name__, static_folder="public")
 app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024  # 12MB
@@ -33,41 +38,89 @@ PLANS = {
     "single": {
         "plan": "single",
         "name": "1회 정밀 판독 리포트",
+        "goodname": "세이프체크 1회 정밀 판독",
         "amount": 3900,
         "days": 0,
         "credits": 1,
         "credit_valid_days": 30,
     },
-    "monthly": {
-        "plan": "monthly",
+    "pass30": {
+        "plan": "pass30",
         "name": "가족 안심 패스 (30일)",
+        "goodname": "세이프체크 30일 무제한 패스",
         "amount": 4900,
         "days": 30,
         "credits": None,
     },
 }
 
+# 토스 연동 시절 발급된 토큰의 plan 값("monthly")은 같은 30일 패스로 취급한다.
+PLAN_ALIASES = {"monthly": "pass30"}
+
+
+def normalize_plan(plan) -> str:
+    key = str(plan or "").strip().lower()
+    key = PLAN_ALIASES.get(key, key)
+    return key if key in PLANS else ""
+
 
 # ---------------------------------------------------------------- 환경변수
+PAYAPP_API_URL = "https://api.payapp.kr/oapi/v2"
+KST = timezone(timedelta(hours=9))
+
+
 def openai_key():
     return os.environ.get("OPENAI_API_KEY", "")
 
 
-def toss_secret_key():
-    return os.environ.get("TOSS_SECRET_KEY", "")
+def payapp_userid() -> str:
+    return os.environ.get("PAYAPP_USERID", "nakedjean").strip()
 
 
-def toss_client_key():
-    return os.environ.get("TOSS_CLIENT_KEY", "")
+def payapp_linkkey() -> str:
+    return os.environ.get("PAYAPP_LINKKEY", "").strip()
+
+
+def payapp_linkval() -> str:
+    return os.environ.get("PAYAPP_LINKVAL", "").strip()
+
+
+def payapp_requestkey() -> str:
+    return os.environ.get("PAYAPP_REQUESTKEY", "").strip()
+
+
+def payapp_configured() -> bool:
+    return bool(payapp_userid() and payapp_linkkey() and payapp_linkval() and payapp_requestkey())
+
+
+def payapp_hash(userid: str, stamp: str) -> str:
+    """페이앱 위변조 방지 해시: sha256(userid + requestdate/responsedate + requestkey)."""
+    return hashlib.sha256((userid + stamp + payapp_requestkey()).encode("utf-8")).hexdigest()
+
+
+def _same(a, b) -> bool:
+    """문자열을 바이트로 바꿔 상수 시간 비교(비ASCII 입력에서도 예외가 나지 않게)."""
+    return hmac.compare_digest(str(a).encode("utf-8"), str(b).encode("utf-8"))
+
+
+def public_base_url() -> str:
+    """페이앱에 알려 줄 우리 서비스의 외부 주소(feedbackurl·returnurl의 기준)."""
+    base = (os.environ.get("PUBLIC_BASE_URL") or "").strip().rstrip("/")
+    if base:
+        return base
+    host = (request.host or "").strip()
+    scheme = "http" if host.startswith(("localhost", "127.0.0.1")) else "https"
+    return f"{scheme}://{host}"
 
 
 # ---------------------------------------------------------------- 서명 토큰
 def signing_secret():
-    """PASS_SIGNING_SECRET 우선, 없으면 TOSS_SECRET_KEY → APP_SECRET 순으로 결정적 대체."""
+    """PASS_SIGNING_SECRET 우선, 없으면 TOSS_SECRET_KEY → APP_SECRET → SESSION_SECRET 순으로 대체."""
     seed = (
         os.environ.get("PASS_SIGNING_SECRET")
         or os.environ.get("TOSS_SECRET_KEY")
         or os.environ.get("APP_SECRET")
+        or os.environ.get("SESSION_SECRET")
         or DEFAULT_SIGNING_SEED
     )
     return hashlib.sha256(("safecheck-token-v1:" + seed).encode("utf-8")).digest()
@@ -109,16 +162,16 @@ def verify_token(token):
     return payload
 
 
-def pass_payload(plan: str, credits=None) -> dict:
+def pass_payload(plan: str, credits=None, order_id=None) -> dict:
     now = int(time.time())
     spec = PLANS[plan]
-    if plan == "monthly":
+    if spec["days"]:
         exp = now + spec["days"] * 86400
         credit_value = None
     else:
         exp = now + spec["credit_valid_days"] * 86400
         credit_value = spec["credits"] if credits is None else int(credits)
-    return {
+    payload = {
         "v": 1,
         "typ": "pass",
         "plan": plan,
@@ -127,6 +180,9 @@ def pass_payload(plan: str, credits=None) -> dict:
         "exp": exp,
         "jti": secrets.token_hex(8),
     }
+    if order_id:
+        payload["oid"] = str(order_id)
+    return payload
 
 
 def trial_payload() -> dict:
@@ -137,13 +193,14 @@ def trial_payload() -> dict:
 def pass_status(payload):
     if not payload or payload.get("typ") != "pass":
         return {"active": False, "plan": None, "credits": None, "expiresAt": None, "daysLeft": 0}
-    plan = payload.get("plan")
+    plan = normalize_plan(payload.get("plan")) or payload.get("plan")
     credits = payload.get("credits")
     exp = int(payload.get("exp", 0))
-    if plan == "single":
-        active = int(credits or 0) > 0
-    else:
+    days = int(PLANS.get(plan, {}).get("days") or 0)
+    if days:
         active = exp > int(time.time())
+    else:
+        active = int(credits or 0) > 0
     return {
         "active": active,
         "plan": plan,
@@ -212,10 +269,6 @@ _PENDING: dict = {}
 _PENDING_LOCK = threading.Lock()
 PENDING_TTL = 60 * 60
 
-# 같은 주문 재확인(새로고침) 시 중복 승인 요청을 막기 위한 기록
-_PAYMENTS: dict = {}
-_PAYMENT_LOCK = threading.Lock()
-PAYMENT_TTL = 60 * 60 * 24
 
 
 def store_pending(result: dict, mode: str) -> str:
@@ -253,22 +306,115 @@ def take_pending(scan_id):
     return value
 
 
-def cached_payment(order_id):
+# ---------------------------------------------------------------- 페이앱 주문 저장(SQLite)
+# Render 무료 인스턴스는 디스크가 휘발성이라 /tmp에 둔다. 이용권 자체는 서명 토큰이라
+# DB가 사라져도 이미 발급된 패스는 유지되고, 사라지는 것은 아직 처리되지 않은 주문 기록뿐이다.
+DEFAULT_DB_PATH = "/tmp/safecheck_payapp.db"
+_SCHEMA_SQL = """
+CREATE TABLE IF NOT EXISTS payapp_orders (
+    order_id     TEXT PRIMARY KEY,
+    plan         TEXT NOT NULL,
+    amount       INTEGER NOT NULL,
+    phone        TEXT,
+    status       TEXT NOT NULL DEFAULT 'pending',
+    pay_state    TEXT,
+    mul_no       TEXT,
+    pay_type     TEXT,
+    pay_date     TEXT,
+    pass_token   TEXT,
+    pass_payload TEXT,
+    created_at   TEXT NOT NULL,
+    updated_at   TEXT,
+    used_at      TEXT
+)
+"""
+_DB_LOCK = threading.Lock()
+_DB_READY: set = set()
+
+
+def db_path() -> str:
+    return (os.environ.get("SAFECHECK_DB") or "").strip() or DEFAULT_DB_PATH
+
+
+def _connect():
+    path = db_path()
+    conn = sqlite3.connect(path, timeout=10)
+    conn.row_factory = sqlite3.Row
+    if path not in _DB_READY:
+        conn.execute(_SCHEMA_SQL)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_payapp_orders_mul_no ON payapp_orders(mul_no)")
+        conn.commit()
+        _DB_READY.add(path)
+    return conn
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def get_order(order_id):
     if not order_id:
         return None
-    with _PAYMENT_LOCK:
-        value = _PAYMENTS.get(order_id)
-        if value and time.time() - value["ts"] > PAYMENT_TTL:
-            _PAYMENTS.pop(order_id, None)
-            return None
-    return value
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute("SELECT * FROM payapp_orders WHERE order_id = ?", (str(order_id),)).fetchone()
+        finally:
+            conn.close()
+    return dict(row) if row else None
 
 
-def remember_payment(order_id, record):
-    if not order_id:
+def find_order_by_mul_no(mul_no):
+    if not mul_no:
+        return None
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT * FROM payapp_orders WHERE mul_no = ? ORDER BY created_at DESC LIMIT 1", (str(mul_no),)
+            ).fetchone()
+        finally:
+            conn.close()
+    return dict(row) if row else None
+
+
+def create_order(order_id, plan, amount, phone):
+    now = _now_iso()
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                "INSERT INTO payapp_orders (order_id, plan, amount, phone, status, created_at, updated_at)"
+                " VALUES (?, ?, ?, ?, 'pending', ?, ?)",
+                (str(order_id), plan, int(amount), phone or "", now, now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def update_order(order_id, **fields):
+    if not order_id or not fields:
         return
-    with _PAYMENT_LOCK:
-        _PAYMENTS[order_id] = dict(record, ts=time.time())
+    fields = {k: v for k, v in fields.items() if k in _ORDER_COLUMNS}
+    if not fields:
+        return
+    fields["updated_at"] = _now_iso()
+    keys = list(fields)
+    sql = "UPDATE payapp_orders SET " + ", ".join(f"{k} = ?" for k in keys) + " WHERE order_id = ?"
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            conn.execute(sql, [fields[k] for k in keys] + [str(order_id)])
+            conn.commit()
+        finally:
+            conn.close()
+
+
+_ORDER_COLUMNS = {
+    "plan", "amount", "phone", "status", "pay_state", "mul_no", "pay_type", "pay_date",
+    "pass_token", "pass_payload", "used_at",
+}
 
 
 # ---------------------------------------------------------------- AI 분석
@@ -440,14 +586,21 @@ def serve_index():
     return send_from_directory("public", "index.html")
 
 
-@app.get("/")
+@app.route("/", methods=["GET", "POST"])
 def index():
+    # skip_cstpage=y 로 결제를 마치면 페이앱이 returnurl(?payapp_order=...)로 POST를 보낸다.
+    # POST 본문은 브라우저 새로고침 시 재전송되므로, 주문번호를 확인해 GET으로 돌려세운다.
+    if request.method == "POST":
+        order_id = request.args.get("payapp_order") or request.form.get("var1") or ""
+        if order_id:
+            return redirect("/?payapp_order=" + quote(str(order_id), safe=""), code=303)
+        return redirect("/", code=303)
     return serve_index()
 
 
 @app.get("/payment/success")
 def payment_success():
-    # 토스 결제창이 successUrl로 돌려보낸다. 쿼리(paymentKey/orderId/amount)는 프론트에서 읽는다.
+    # 예전 결제창 복귀 주소. 지금은 페이앱이 "?payapp_order=..."로 돌려보낸다. 남은 링크 대비용.
     return serve_index()
 
 
@@ -463,13 +616,10 @@ def health():
 
 @app.get("/api/config")
 def config():
-    client_key = toss_client_key()
-    secret_key = toss_secret_key()
     return json_response(
         {
             "ok": True,
-            "tossClientKey": client_key,
-            "tossConfigured": bool(client_key and secret_key),
+            "payappConfigured": payapp_configured(),
             "aiConfigured": bool(openai_key()),
             "trialAvailable": not trial_used(),
             "pricing": {plan: {"name": spec["name"], "amount": spec["amount"]} for plan, spec in PLANS.items()},
@@ -514,6 +664,12 @@ def analyze():
                     "preview": preview,
                     "paywall": {"reason": "trial_used" if trial_used() else "trial", "pricing": _pricing()},
                 }
+            )
+        # 결제 후 돌아왔지만 임시 보관(1시간)이 지난 스캔이면 사진을 다시 받아야 한다.
+        if not text and not image_b64:
+            return json_response(
+                {"ok": False, "code": "scan_expired", "error": "이전 판독 결과가 만료되었습니다. 사진을 다시 올려 주세요."},
+                410,
             )
 
     # 이미 무료 맛보기를 쓴 사용자: AI 호출 전에 결제 안내 (비용 절감)
@@ -561,13 +717,14 @@ def _pricing() -> dict:
 def _grant_full(payload: dict, result: dict):
     """정밀 리포트 지급. 1회권이면 크레딧 1개 차감 후 갱신 토큰 재발급."""
     info = pass_status(payload)
-    if payload.get("plan") == "single":
+    if normalize_plan(payload.get("plan")) == "single":
         remaining = int(payload.get("credits") or 0) - 1
         if remaining >= 0:
             updated = dict(payload)
             updated["credits"] = remaining
             updated["iat"] = int(time.time())
             token = sign_token(updated)
+            _consume_order(payload.get("oid"))
             return json_response(
                 {
                     "ok": True,
@@ -585,148 +742,282 @@ def _grant_full(payload: dict, result: dict):
     )
 
 
-def _plan_from_order(order_id: str, amount: int):
-    for plan, spec in PLANS.items():
-        if int(amount) == spec["amount"]:
-            if order_id:
-                lower = order_id.lower()
-                other = [p for p in PLANS if p != plan]
-                if any(p in lower for p in other):
-                    return None
-            return plan
-    return None
+def _consume_order(order_id):
+    """1회권이 실제로 쓰였음을 주문 기록에 남긴다(같은 주문으로 크레딧을 다시 받지 못하게)."""
+    if not order_id:
+        return
+    order = get_order(order_id)
+    if order and order["status"] == "paid":
+        update_order(order_id, status="used", used_at=_now_iso())
 
 
-def fetch_payment_by_order(order_id: str, basic_auth: str):
-    """토스에 주문 상태를 직접 조회 (중복 승인·재시작 대비)."""
+# ---------------------------------------------------------------- 페이앱 결제
+def call_payapp(payload: dict) -> dict:
+    """페이앱 REST API 호출. 응답은 URL-encoded KEY=VALUE 문자열이다."""
     try:
-        r = requests.get(
-            f"https://api.tosspayments.com/v1/payments/orders/{order_id}",
-            headers={"Authorization": f"Basic {basic_auth}"},
-            timeout=20,
-        )
-    except requests.RequestException:
-        return None
-    if r.status_code != 200:
-        return None
-    try:
-        data = r.json()
-    except ValueError:
-        return None
-    if data.get("orderId") and str(data.get("orderId")) != str(order_id):
-        return None
-    return data
-
-
-@app.post("/api/payments/confirm")
-def confirm_payment():
-    """토스페이먼츠 결제 최종 승인 → 서명된 패스 토큰 발급."""
-    data = request.get_json(silent=True) or {}
-    payment_key = data.get("paymentKey")
-    order_id = data.get("orderId")
-    amount = data.get("amount")
-    scan_id = data.get("scanId") or ""
-
-    if not payment_key or not order_id or amount in (None, ""):
-        return json_response({"ok": False, "error": "결제 정보(paymentKey, orderId, amount)가 없습니다."}, 400)
-
-    try:
-        amount_int = int(amount)
-    except (TypeError, ValueError):
-        return json_response({"ok": False, "error": "결제 금액 형식이 올바르지 않습니다."}, 400)
-
-    plan = _plan_from_order(str(order_id), amount_int)
-    if not plan:
-        return json_response({"ok": False, "error": "결제 금액이 상품 가격과 일치하지 않습니다."}, 400)
-
-    # 같은 주문을 새로고침 등으로 다시 확인한 경우: 저장된 결과를 그대로 돌려준다.
-    cached = cached_payment(str(order_id))
-    if cached:
-        return json_response(
-            {"ok": True, "plan": cached["plan"], "pass": cached["pass"], "token": cached["token"],
-             "unlocked": cached.get("unlocked"), "duplicate": True},
-            pass_token=cached["token"],
-            pass_max_age=cached["maxAge"],
-        )
-
-    if not toss_secret_key():
-        return json_response(
-            {"ok": False, "error": "TOSS_SECRET_KEY 환경변수가 설정되지 않았습니다. PG 승인 대기 중입니다."}, 500
-        )
-
-    basic = base64.b64encode(f"{toss_secret_key()}:".encode("utf-8")).decode("ascii")
-    try:
-        r = requests.post(
-            "https://api.tosspayments.com/v1/payments/confirm",
-            headers={"Authorization": f"Basic {basic}", "Content-Type": "application/json"},
-            json={"paymentKey": payment_key, "orderId": order_id, "amount": amount_int},
-            timeout=20,
-        )
+        r = requests.post(PAYAPP_API_URL, data=payload, timeout=20)
     except requests.RequestException as exc:
-        return json_response({"ok": False, "error": f"결제 승인 요청 실패: {exc}"}, 502)
+        return {"state": "0", "errorMessage": f"결제 서버 연결 실패: {exc}", "errno": "99999"}
+    parsed = parse_qs((r.text or "").strip(), keep_blank_values=True)
+    result = {k: str(v[0]).strip() for k, v in parsed.items()}
+    if not result:
+        result = {"state": "0", "errorMessage": f"결제 서버 응답을 해석하지 못했습니다. (HTTP {r.status_code})"}
+    result.setdefault("state", "0")
+    return result
 
-    try:
-        payment = r.json()
-    except ValueError:
-        payment = {}
 
-    if r.status_code != 200:
-        # 이미 승인된 주문(새로고침·재전송)이면 토스에 실제 상태를 확인해 패스를 발급한다.
-        if payment.get("code") in ("ALREADY_PROCESSED_PAYMENT", "INVALID_PAYMENT_STATE"):
-            fetched = fetch_payment_by_order(str(order_id), basic)
-            if fetched:
-                payment = fetched
-            else:
-                return json_response(
-                    {"ok": False, "error": "이미 처리된 결제입니다. 이용권 상태를 확인해 주세요."}, 409
-                )
-        else:
-            return json_response(
-                {"ok": False, "error": payment.get("message") or "결제 승인에 실패했습니다.", "code": payment.get("code")},
-                r.status_code if r.status_code >= 400 else 502,
-            )
+def _hash_related_error(result: dict) -> bool:
+    """해시/타임스탬프(requestdate)를 요구하지 않는 계정도 있어, 그 오류일 때만 빼고 재시도한다."""
+    code = str(result.get("errno") or result.get("errorCode") or "")
+    message = str(result.get("errorMessage") or "").lower()
+    return code in ("70010", "70020") or "hash" in message or "requestdate" in message
 
-    try:
-        paid_amount = int(payment.get("totalAmount", -1))
-    except (TypeError, ValueError):
-        paid_amount = -1
-    if payment.get("status") not in ("DONE", "DONE_APPROVED") or paid_amount != amount_int:
-        return json_response({"ok": False, "error": "결제 승인 상태를 확인할 수 없습니다."}, 502)
 
-    # 1회권 + 대기 중인 스캔이 있으면 즉시 열람 결과까지 함께 지급
-    unlocked = None
-    credits = None
-    if plan == "single":
-        pending = take_pending(scan_id) if scan_id else None
-        if pending:
-            unlocked = pending["result"]
-            credits = 0
-        else:
-            credits = 1
+@app.post("/api/payapp/request")
+def payapp_request():
+    """이용권 결제 요청 → 페이앱 결제창 URL 반환."""
+    data = request.get_json(silent=True) or {}
+    plan_key = str(data.get("plan") or "").strip().lower()
+    plan = plan_key if plan_key in PLANS else ""
+    if not plan:
+        return json_response(
+            {"ok": False, "code": "invalid_plan", "error": "이용권 종류를 선택해 주세요."}, 400
+        )
 
-    payload = pass_payload(plan, credits=credits)
-    token = sign_token(payload)
-    max_age = max(0, int(payload["exp"]) - int(time.time()))
-    info = pass_status(payload)
-    remember_payment(
-        str(order_id),
-        {"plan": plan, "pass": info, "token": token, "maxAge": max_age, "unlocked": unlocked},
+    phone = re.sub(r"\D", "", str(data.get("phone") or ""))
+    if phone.startswith("82") and len(phone) == 12:
+        phone = "0" + phone[2:]
+    if not re.fullmatch(r"01[016789]\d{7,8}", phone):
+        return json_response(
+            {
+                "ok": False,
+                "code": "invalid_phone",
+                "error": "결제 안내를 받을 휴대폰 번호를 정확히 입력해 주세요. (예: 010-1234-5678)",
+            },
+            400,
+        )
+
+    if not payapp_configured():
+        return json_response(
+            {"ok": False, "code": "payapp_unconfigured", "error": "결제 연동 정보가 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주세요."},
+            503,
+        )
+
+    spec = PLANS[plan]
+    amount = int(spec["amount"])
+    order_id = "SC" + datetime.now(KST).strftime("%Y%m%d%H%M%S") + "-" + plan + "-" + secrets.token_hex(4)
+    create_order(order_id, plan, amount, phone)
+
+    base = public_base_url()
+    stamp = datetime.now(KST).strftime("%Y%m%d%H%M%S")
+    payload = {
+        "cmd": "payrequest",
+        "userid": payapp_userid(),
+        "goodname": spec["goodname"],
+        "price": str(amount),
+        "recvphone": phone,
+        "feedbackurl": base + "/api/payapp/feedback",
+        "returnurl": base + "/?payapp_order=" + quote(order_id, safe=""),
+        "var1": order_id,
+        "var2": plan,
+        "smsuse": "n",
+        "checkretry": "y",
+        "skip_cstpage": "y",
+        "requestdate": stamp,
+        "hash": payapp_hash(payapp_userid(), stamp),
+    }
+    result = call_payapp(payload)
+    if result.get("state") != "1" and _hash_related_error(result):
+        payload.pop("requestdate", None)
+        payload.pop("hash", None)
+        result = call_payapp(payload)
+
+    if result.get("state") != "1":
+        message = result.get("errorMessage") or "결제 요청을 만들지 못했습니다."
+        app.logger.warning(
+            "payapp payrequest failed: order=%s errno=%s msg=%s",
+            order_id,
+            result.get("errno") or result.get("errorCode") or "",
+            message,
+        )
+        update_order(order_id, status="request_failed", pay_state=str(result.get("state") or ""))
+        return json_response(
+            {"ok": False, "code": "payapp_request_failed", "error": message, "orderId": order_id}, 502
+        )
+
+    pay_url = result.get("payurl") or ""
+    mul_no = str(result.get("mul_no") or "")
+    if not pay_url:
+        update_order(order_id, status="request_failed")
+        return json_response(
+            {"ok": False, "code": "payapp_no_payurl", "error": "결제 페이지 주소를 받지 못했습니다. 잠시 후 다시 시도해 주세요."},
+            502,
+        )
+
+    update_order(order_id, mul_no=mul_no or None, status="pending")
+    return json_response(
+        {
+            "ok": True,
+            "orderId": order_id,
+            "payUrl": pay_url,
+            "mulNo": mul_no,
+            "plan": plan,
+            "planName": spec["name"],
+            "amount": amount,
+        }
     )
 
+
+@app.post("/api/payapp/feedback")
+def payapp_feedback():
+    """페이앱 서버의 결제 결과 웹노티. 반드시 HTTP 200 + 평문 SUCCESS/FAIL로 응답한다(리다이렉트 금지)."""
+
+    def plain(body: str, status: int = 200):
+        resp = make_response(body, status)
+        resp.headers["Content-Type"] = "text/plain; charset=utf-8"
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    form = request.form if request.form else (request.get_json(silent=True) or {})
+    form = {str(k): "" if v is None else str(v) for k, v in dict(form).items()}
+
+    if not payapp_configured():
+        app.logger.warning("payapp feedback received but PAYAPP env vars are not configured")
+        return plain("FAIL")
+
+    userid = form.get("userid", "")
+    linkkey = form.get("linkkey", "")
+    linkval = form.get("linkval", "")
+    auth_ok = (
+        _same(userid, payapp_userid())
+        and _same(linkkey, payapp_linkkey())
+        and _same(linkval, payapp_linkval())
+    )
+    if not auth_ok:
+        app.logger.warning("payapp feedback rejected: auth mismatch (userid=%r mul_no=%r)", userid, form.get("mul_no"))
+        return plain("FAIL")
+
+    responsedate = form.get("responsedate") or ""
+    hash_value = (form.get("hash") or "").strip().lower()
+    if responsedate and hash_value:
+        expected = payapp_hash(userid, responsedate).lower()
+        if not _same(hash_value, expected):
+            app.logger.warning("payapp feedback rejected: hash mismatch (mul_no=%r)", form.get("mul_no"))
+            return plain("FAIL")
+
+    order = get_order(form.get("var1"))
+    if not order:
+        order = find_order_by_mul_no(form.get("mul_no"))
+    if not order:
+        # 기록이 없으면 다시 받아도 결과가 같다. 재시도(최대 10회)를 끝내기 위해 SUCCESS로 닫는다.
+        app.logger.warning("payapp feedback for unknown order: var1=%r mul_no=%r", form.get("var1"), form.get("mul_no"))
+        return plain("SUCCESS")
+
+    order_id = order["order_id"]
+    try:
+        price = int(str(form.get("price") or "").strip() or 0)
+    except ValueError:
+        price = -1
+    if price != int(order["amount"]):
+        app.logger.warning(
+            "payapp feedback amount mismatch: order=%s expected=%s got=%r", order_id, order["amount"], form.get("price")
+        )
+        update_order(order_id, status="amount_mismatch", pay_state=form.get("pay_state") or "")
+        return plain("SUCCESS")
+
+    pay_state = (form.get("pay_state") or "").strip()
+    mul_no = str(form.get("mul_no") or order.get("mul_no") or "")
+    fields = {"pay_state": pay_state}
+    if mul_no:
+        fields["mul_no"] = mul_no
+    if pay_state == "4":
+        fields.update(status="paid", pay_type=form.get("pay_type") or "", pay_date=form.get("pay_date") or "")
+    elif pay_state in ("8", "32"):
+        if order["status"] != "paid":
+            fields["status"] = "cancel_requested"
+    elif pay_state in ("9", "64"):
+        fields["status"] = "canceled"
+    elif pay_state in ("70", "71"):
+        fields["status"] = "partial_canceled"
+    elif pay_state == "10":
+        fields["status"] = "waiting_deposit"
+    update_order(order_id, **fields)
+    return plain("SUCCESS")
+
+
+@app.get("/api/payapp/status")
+def payapp_status():
+    """결제창에서 돌아온 뒤 주문 상태 확인 → 결제 완료면 서명된 이용권 토큰·쿠키 발급."""
+    order_id = (request.args.get("order_id") or "").strip()
+    if not order_id:
+        return json_response({"ok": False, "code": "missing_order", "error": "주문번호가 없습니다."}, 400)
+
+    order = get_order(order_id)
+    if not order:
+        return json_response(
+            {"ok": False, "code": "order_not_found", "error": "주문을 찾을 수 없습니다. 고객센터(010-2063-1314)로 알려 주세요."},
+            404,
+        )
+
+    plan = normalize_plan(order["plan"])
+    status = order["status"]
+
+    if status == "used":
+        # 1회권을 이미 사용한 주문: 토큰을 새로 주지 않는다(재사용 방지).
+        return json_response(
+            {
+                "ok": True,
+                "paid": True,
+                "used": True,
+                "status": status,
+                "orderId": order_id,
+                "plan": plan or order["plan"],
+                "pass": {"active": False, "plan": plan or order["plan"], "credits": 0, "expiresAt": None, "daysLeft": 0},
+            }
+        )
+
+    if status != "paid" or not plan:
+        return json_response(
+            {
+                "ok": True,
+                "paid": False,
+                "status": status,
+                "orderId": order_id,
+                "plan": plan or order["plan"],
+            }
+        )
+
+    token = order.get("pass_token") or ""
+    payload = verify_token(token) if token else None
+    if not payload:
+        # 저장된 토큰이 없거나(첫 확인) 서명 키가 바뀌어 검증이 안 될 때: 최초 발급한 권리를 그대로 다시 서명한다.
+        stored = None
+        if order.get("pass_payload"):
+            try:
+                stored = json.loads(order["pass_payload"])
+            except (TypeError, ValueError):
+                stored = None
+        if isinstance(stored, dict) and int(stored.get("exp", 0)) > int(time.time()):
+            payload = stored
+        else:
+            payload = pass_payload(plan, order_id=order_id)
+        token = sign_token(payload)
+        update_order(order_id, pass_token=token, pass_payload=json.dumps(payload, separators=(",", ":")))
+
+    info = pass_status(payload)
+    max_age = max(0, int(payload["exp"]) - int(time.time()))
     body = {
         "ok": True,
+        "paid": True,
+        "status": status,
+        "orderId": order_id,
         "plan": plan,
         "planName": PLANS[plan]["name"],
-        "amount": amount_int,
+        "amount": int(order["amount"]),
+        "payType": order.get("pay_type") or "",
+        "payDate": order.get("pay_date") or "",
         "pass": info,
         "token": token,
-        "payment": {
-            "orderId": payment.get("orderId"),
-            "method": payment.get("method"),
-            "approvedAt": payment.get("approvedAt"),
-            "receiptUrl": (payment.get("receipt") or {}).get("url") if isinstance(payment.get("receipt"), dict) else None,
-        },
-        "unlocked": unlocked,
     }
     return json_response(body, pass_token=token, pass_max_age=max_age)
 

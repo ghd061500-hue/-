@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>세이프체크 · 10초 AI 위험 판독기</title>
 <meta name="description" content="문자·견적서·계약서 사진을 올리면 AI가 스미싱·바가지·독소조항을 10초 안에 판독합니다. 첫 1회는 무료로 위험도와 요약을 확인하세요.">
-<script src="https://js.tosspayments.com/v2/standard"></script>
 <style>
   :root {
     --bg: #F3F5F9;
@@ -255,6 +254,28 @@
   .modal h3 { margin: 0 0 10px; font-size: 17px; }
   .modal p { font-size: 13px; white-space: pre-line; margin: 0; color: #334155; }
 
+  .pay-modal h3 { margin-bottom: 6px; }
+  .pay-modal > p.lead { white-space: normal; color: var(--ink-muted); font-size: 12.5px; margin-bottom: 12px; }
+  .pay-plans { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 0 0 14px; }
+  @media (min-width: 520px) { .pay-plans { grid-template-columns: 1fr 1fr; } }
+  .pay-plan {
+    display: flex; gap: 9px; align-items: flex-start; border: 1.5px solid var(--line);
+    border-radius: 11px; padding: 12px; cursor: pointer; background: #FFF;
+  }
+  .pay-plan.checked { border-color: var(--blue); background: #F5F9FF; }
+  .pay-plan input { margin: 3px 0 0; accent-color: var(--blue); flex: 0 0 auto; }
+  .pay-plan strong { display: block; font-size: 13.5px; }
+  .pay-plan em { display: block; font-style: normal; font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
+  .pay-field { display: block; margin: 0 0 6px; }
+  .pay-field span { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 6px; color: #334155; }
+  .pay-field input {
+    width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 12px;
+    font-size: 15px; font-family: inherit; letter-spacing: .3px;
+  }
+  .pay-field input:focus { outline: 2px solid var(--blue-soft); border-color: var(--blue); }
+  .pay-msg { font-size: 12.5px; margin: 8px 0 0; min-height: 17px; color: var(--red); white-space: normal; }
+  .pay-msg.ok { color: var(--green); }
+
   .toast {
     position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
     background: #0F172A; color: #FFF; font-size: 13px; font-weight: 600; padding: 12px 16px;
@@ -324,7 +345,7 @@
         <p>세부 조항별 분석 · 수정 권고안 · 링크/QR 판독 · 다음 단계 지침이 포함됩니다.</p>
         <div class="cta-row">
           <button type="button" class="btn btn-pay" data-plan="single">3,900원 · 이 리포트 열기</button>
-          <button type="button" class="btn btn-alt" data-plan="monthly">4,900원 · 30일 무제한</button>
+          <button type="button" class="btn btn-alt" data-plan="pass30">4,900원 · 30일 무제한</button>
         </div>
       </div>
     </div>
@@ -374,7 +395,7 @@
           <li>부모님 문자·가족 견적서까지 함께 확인</li>
           <li>기간 내 횟수 제한 없음</li>
         </ul>
-        <button type="button" class="btn" data-plan="monthly">4,900원 결제하기</button>
+        <button type="button" class="btn" data-plan="pass30">4,900원 결제하기</button>
       </div>
     </div>
     <div class="pg-status" id="pgStatus">결제 수단 연결 상태를 확인하는 중…</div>
@@ -396,6 +417,31 @@
   </div>
 </div>
 
+<div class="modal-bg" id="payModalBg" onclick="if(event.target===this)closePayModal()">
+  <div class="modal pay-modal">
+    <h3 id="payModalTitle">이용권 결제</h3>
+    <p class="lead">결제할 이용권을 고르고 휴대폰 번호를 입력해 주세요.</p>
+    <div class="pay-plans" id="payPlans">
+      <label class="pay-plan" data-plan-box="single">
+        <input type="radio" name="payPlan" value="single">
+        <span><strong>1회 정밀 판독</strong><em>3,900원 · 이 리포트 1건</em></span>
+      </label>
+      <label class="pay-plan" data-plan-box="pass30">
+        <input type="radio" name="payPlan" value="pass30">
+        <span><strong>30일 무제한 패스</strong><em>4,900원 · 30일간 무제한</em></span>
+      </label>
+    </div>
+    <label class="pay-field" for="payPhone">
+      <span>휴대폰 번호 (결제 확인용)</span>
+      <input type="tel" id="payPhone" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-1234-5678">
+    </label>
+    <p class="hint" style="text-align:left; margin: 2px 0 0;">카드 · 카카오페이 · 네이버페이 · 토스페이로 결제할 수 있어요. 결제 요청 문자는 발송되지 않습니다.</p>
+    <button type="button" class="btn btn-pay" id="payGoBtn">결제창 열기</button>
+    <p class="pay-msg" id="payMsg"></p>
+    <button type="button" class="btn btn-alt" onclick="closePayModal()">취소</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -411,11 +457,11 @@
 
   const PASS_TOKEN_KEY = 'sc_pass_token';
   const PENDING_KEY = 'sc_pending';
-  const CUSTOMER_KEY = 'sc_customer_key';
+  const PHONE_KEY = 'sc_phone';
 
   const PLANS = {
     single: { plan: 'single', amount: 3900, name: '세이프체크 1회 정밀 판독 리포트' },
-    monthly: { plan: 'monthly', amount: 4900, name: '세이프체크 가족 안심 패스 30일' }
+    pass30: { plan: 'pass30', amount: 4900, name: '세이프체크 30일 무제한 패스' }
   };
 
   const $ = (id) => document.getElementById(id);
@@ -450,34 +496,11 @@
     el.innerHTML = message;
   }
 
-  function randomToken(len) {
-    try {
-      const bytes = new Uint8Array(len);
-      (window.crypto || window.msCrypto).getRandomValues(bytes);
-      return Array.from(bytes).map(b => (b % 36).toString(36)).join('');
-    } catch (e) {
-      let out = '';
-      while (out.length < len) out += Math.random().toString(36).slice(2);
-      return out.slice(0, len);
-    }
-  }
-
-  function customerKey() {
-    let key = '';
-    try { key = localStorage.getItem(CUSTOMER_KEY) || ''; } catch (e) {}
-    // 토스 customerKey: 22~255자 (영문·숫자·- _ = . @)
-    if (key.length < 22) {
-      key = 'sc_' + randomToken(24);
-      try { localStorage.setItem(CUSTOMER_KEY, key); } catch (e) {}
-    }
-    return key;
-  }
-
   // ---------------------------------------------------------------- 이용권 상태
   function renderPassChip(pass, trialAvailable) {
     const chip = $('passChip');
     if (pass && pass.active) {
-      if (pass.plan === 'monthly') {
+      if (pass.plan === 'pass30') {
         chip.className = 'pass-chip on';
         chip.textContent = `안심 패스 30일 · D-${pass.daysLeft}`;
       } else {
@@ -508,13 +531,13 @@
       const data = await r.json();
       state.config = data;
       state.pass = data.pass || null;
-      if (data.tossConfigured) {
+      if (data.payappConfigured) {
         $('pgStatus').className = 'pg-status';
-        $('pgStatus').textContent = '카드 · 카카오페이 · 네이버페이 등 토스페이먼츠 결제 지원';
+        $('pgStatus').textContent = '카드 · 카카오페이 · 네이버페이 · 토스페이로 결제할 수 있어요 (페이앱)'; 
       } else {
         $('pgStatus').className = 'pg-status pending';
-        $('pgStatus').textContent = '지금은 PG 심사/키 입력 전이라 테스트 모드예요. 키가 등록되면 실제 결제창이 열립니다.';
-        notice('결제 연동 준비 중입니다(PG 심사·키 등록). 지금은 <b>무료 맛보기 1회</b>로 위험도와 요약을 확인하실 수 있어요.', '');
+        $('pgStatus').textContent = '결제 연동 정보가 아직 준비되지 않았어요. 준비되면 결제창이 열립니다.';
+        notice('결제 연동을 준비 중입니다. 지금은 <b>무료 맛보기 1회</b>로 위험도와 요약을 확인하실 수 있어요.', '');
       }
       renderPassChip(state.pass, data.trialAvailable);
     } catch (e) {
@@ -742,129 +765,192 @@
 
     const meta = [];
     meta.push(`판독 시각 ${new Date().toLocaleString('ko-KR', { hour12: false })}`);
-    if (pass && pass.active && pass.plan === 'monthly') meta.push(`안심 패스 D-${pass.daysLeft}`);
+    if (pass && pass.active && pass.plan === 'pass30') meta.push(`안심 패스 D-${pass.daysLeft}`);
     if (pass && pass.plan === 'single') meta.push(pass.credits > 0 ? `1회권 ${pass.credits}건 남음` : '1회권 사용 완료');
     $('reportMeta').innerHTML = meta.map(m => `<span>${esc(m)}</span>`).join('');
     clearPending();
   }
 
-  // ---------------------------------------------------------------- 결제
-  document.querySelectorAll('[data-plan]').forEach(btn => {
-    btn.addEventListener('click', () => requestPay(btn.dataset.plan));
+  // ---------------------------------------------------------------- 결제 (페이앱)
+  document.querySelectorAll('button[data-plan]').forEach(btn => {
+    btn.addEventListener('click', () => openPayModal(btn.dataset.plan));
   });
 
-  async function requestPay(planKey) {
-    const spec = PLANS[planKey];
-    if (!spec) return;
+  function selectedPlanKey() {
+    const checked = document.querySelector('input[name="payPlan"]:checked');
+    return checked ? checked.value : '';
+  }
+
+  function syncPlanHighlight() {
+    document.querySelectorAll('.pay-plan').forEach(el => {
+      const input = el.querySelector('input');
+      el.classList.toggle('checked', !!(input && input.checked));
+    });
+    const spec = PLANS[selectedPlanKey()];
+    $('payGoBtn').textContent = spec
+      ? spec.amount.toLocaleString('ko-KR') + '원 결제창 열기'
+      : '결제창 열기';
+  }
+
+  function openPayModal(planKey) {
     const cfg = state.config || {};
-    if (!cfg.tossConfigured) {
-      const hasClient = !!cfg.tossClientKey;
-      notice(
-        (hasClient
-          ? '결제 승인 키(TOSS_SECRET_KEY)가 아직 등록되지 않아 실제 결제가 진행되지 않습니다. '
-          : '토스페이먼츠 키가 아직 등록되지 않아 실제 결제창이 열리지 않습니다. ') +
-        'PG 심사·키 등록이 끝나면 카드·카카오페이로 바로 결제됩니다. 그동안은 무료 맛보기 1회를 이용해 주세요.',
-        'error'
-      );
+    if (cfg.payappConfigured === false) {
+      notice('결제 연동을 준비 중이에요. 준비되면 결제창이 열립니다. 그동안은 무료 맛보기 1회를 이용해 주세요.', 'error');
       $('pricingCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-    if (typeof TossPayments === 'undefined') {
-      notice('결제 모듈을 불러오지 못했습니다. 네트워크(광고 차단 확장 프로그램 포함)를 확인한 뒤 새로고침해 주세요.', 'error');
+    const input = document.querySelector('input[name="payPlan"][value="' + planKey + '"]');
+    if (input) input.checked = true;
+    let saved = '';
+    try { saved = localStorage.getItem(PHONE_KEY) || ''; } catch (e) {}
+    $('payPhone').value = saved ? formatPhone(saved) : '';
+    $('payMsg').textContent = '';
+    $('payMsg').className = 'pay-msg';
+    $('payGoBtn').disabled = false;
+    syncPlanHighlight();
+    $('payModalBg').classList.add('open');
+    setTimeout(() => $('payPhone').focus(), 80);
+  }
+
+  function closePayModal() {
+    $('payModalBg').classList.remove('open');
+  }
+  window.closePayModal = closePayModal;
+
+  document.querySelectorAll('input[name="payPlan"]').forEach(input => {
+    input.addEventListener('change', syncPlanHighlight);
+  });
+
+  function normalizePhone(value) {
+    let digits = String(value || '').replace(/\D/g, '');
+    if (digits.indexOf('82') === 0 && digits.length === 12) digits = '0' + digits.slice(2);
+    return digits;
+  }
+
+  function formatPhone(digits) {
+    const d = normalizePhone(digits);
+    if (d.length === 11) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+    if (d.length === 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+    return d;
+  }
+
+  function payMessage(message, ok) {
+    const el = $('payMsg');
+    el.textContent = message || '';
+    el.className = 'pay-msg' + (ok ? ' ok' : '');
+  }
+
+  async function startPayappPayment() {
+    const spec = PLANS[selectedPlanKey()];
+    if (!spec) { payMessage('이용권을 선택해 주세요.'); return; }
+    const phone = normalizePhone($('payPhone').value);
+    if (!/^01[016789]\d{7,8}$/.test(phone)) {
+      payMessage('휴대폰 번호를 정확히 입력해 주세요. (예: 010-1234-5678)');
+      $('payPhone').focus();
       return;
     }
-
-    const orderId = 'SC-' + spec.plan + '-' + Date.now() + '-' + randomToken(6);
-    savePending();
+    const btn = $('payGoBtn');
+    btn.disabled = true;
+    const original = btn.textContent;
+    btn.innerHTML = '<span class="spinner"></span>결제창을 여는 중이에요…';
+    payMessage('');
     try {
-      const tossPayments = TossPayments(cfg.tossClientKey);
-      const payment = tossPayments.payment({ customerKey: customerKey() });
-      await payment.requestPayment({
-        method: 'CARD',
-        amount: { currency: 'KRW', value: spec.amount },
-        orderId: orderId,
-        orderName: spec.name,
-        successUrl: window.location.origin + '/payment/success',
-        failUrl: window.location.origin + '/payment/fail'
+      try { localStorage.setItem(PHONE_KEY, phone); } catch (e) {}
+      savePending();
+      const r = await fetch('/api/payapp/request', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ plan: spec.plan, phone: phone })
       });
-    } catch (err) {
-      const code = (err && err.code) || '';
-      if (code === 'USER_CANCEL' || code === 'PAY_PROCESS_CANCELED') {
-        toast('결제를 취소하셨어요. 필요할 때 다시 눌러 주세요.');
-      } else if (code === 'INVALID_CARD_COMPANY' || code === 'REJECT_CARD_COMPANY') {
-        toast('카드사 승인이 거절되었습니다. 다른 카드로 시도해 주세요.');
-      } else {
-        toast('결제창을 열지 못했어요: ' + esc((err && err.message) || code || '알 수 없는 오류'));
+      const data = await r.json().catch(() => ({}));
+      if (!data.ok || !data.payUrl) {
+        payMessage(data.error || '결제창을 열지 못했어요. 잠시 후 다시 시도해 주세요.');
+        btn.disabled = false;
+        btn.textContent = original;
+        return;
       }
+      window.location.href = data.payUrl;
+    } catch (err) {
+      payMessage('네트워크 오류가 발생했어요. 잠시 후 다시 시도해 주세요.');
+      btn.disabled = false;
+      btn.textContent = original;
+    }
+  }
+  $('payGoBtn').onclick = startPayappPayment;
+  $('payPhone').addEventListener('keydown', (e) => { if (e.key === 'Enter') startPayappPayment(); });
+
+  // ---------------------------------------------------------------- 결제 복귀 처리 (페이앱)
+  function restorePendingForm(pending) {
+    if (!pending) return;
+    state.mode = pending.mode || state.mode;
+    state.image = pending.image || '';
+    state.scanId = pending.scanId || null;
+    if (pending.text) $('textInput').value = pending.text;
+    if (state.image) {
+      $('previewImg').src = state.image;
+      $('previewImg').style.display = 'inline-block';
+    }
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.mode === state.mode));
+  }
+
+  async function fetchPayappStatus(orderId) {
+    try {
+      const r = await fetch('/api/payapp/status?order_id=' + encodeURIComponent(orderId), {
+        headers: passHeaders(),
+        cache: 'no-store'
+      });
+      return await r.json();
+    } catch (e) {
+      return null;
     }
   }
 
-  // ---------------------------------------------------------------- 결제 복귀 처리
-  async function handlePaymentReturn() {
+  async function handlePayappReturn() {
     const params = new URLSearchParams(window.location.search);
-    const paymentKey = params.get('paymentKey');
-    const orderId = params.get('orderId');
-    const amount = params.get('amount');
-    const errorCode = params.get('code');
-    const errorMessage = params.get('message');
-
-    if (errorCode) {
-      notice('결제가 완료되지 않았습니다. ' + esc(errorMessage || ('오류 코드 ' + errorCode)), 'error');
-      history.replaceState({}, '', '/');
-      return;
-    }
-    if (!paymentKey || !orderId || !amount) return;
+    const orderId = params.get('payapp_order');
+    if (!orderId) return;
+    history.replaceState({}, '', window.location.pathname);
+    const retryLink = '<a href="?payapp_order=' + encodeURIComponent(orderId) + '">다시 확인</a>';
 
     notice('결제를 확인하고 있어요… 잠시만 기다려 주세요.');
-    const pending = readPending();
-    const body = { paymentKey: paymentKey, orderId: orderId, amount: Number(amount) };
-    if (pending && pending.scanId) body.scanId = pending.scanId;
-
     let data = null;
-    try {
-      const r = await fetch('/api/payments/confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-      data = await r.json();
-    } catch (e) {
-      notice('결제 확인 중 네트워크 오류가 발생했습니다. 잠시 후 새로고침해 주세요.', 'error');
-      return;
-    }
-    history.replaceState({}, '', window.location.pathname);
-
-    if (!data || !data.ok) {
-      notice('결제는 승인되었지만 이용권 발급에 문제가 있습니다: ' + esc((data && data.error) || '알 수 없는 오류') + '<br>고객센터 010-2063-1314 로 알려 주세요.', 'error');
-      return;
+    for (let i = 0; i < 5; i++) {
+      data = await fetchPayappStatus(orderId);
+      if (data && (data.paid || data.code === 'order_not_found')) break;
+      if (i < 4) await new Promise(res => setTimeout(res, 1500));
     }
 
-    savePassToken(data.token);
-    state.pass = data.pass;
-
-    if (data.unlocked) {
-      state.lastResult = data.unlocked;
-      renderFull(data.unlocked, data.pass);
-      renderPassChip(data.pass, false);
-      notice('결제 완료! 정밀 리포트를 열었습니다.', 'ok');
-      scrollToResult();
-      clearPending();
+    if (!data) {
+      notice('결제 확인 중 네트워크 문제가 있었어요. ' + retryLink + '를 눌러 주세요.', 'error');
+      return;
+    }
+    if (!data.ok) {
+      notice(esc(data.error || '주문을 확인하지 못했습니다.') + '<br>고객센터 010-2063-1314 로 알려 주세요.', 'error');
+      return;
+    }
+    if (!data.paid) {
+      restorePendingForm(readPending());
+      notice('아직 결제 완료가 확인되지 않았어요. 결제를 마치셨다면 ' + retryLink + '를 눌러 주세요.', '');
       return;
     }
 
+    if (data.token) savePassToken(data.token);
+    state.pass = data.pass || state.pass;
+    renderPassChip(state.pass, false);
+
+    if (data.used) {
+      notice('이미 사용한 1회권 주문이에요. 새로 판독하려면 이용권을 다시 구매해 주세요.', '');
+      return;
+    }
+
+    const pending = readPending();
     if (pending) {
-      state.mode = pending.mode || state.mode;
-      state.image = pending.image || '';
-      state.scanId = pending.scanId || null;
-      if (pending.text) $('textInput').value = pending.text;
-      if (state.image) { $('previewImg').src = state.image; $('previewImg').style.display = 'inline-block'; }
-      document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.mode === state.mode));
+      restorePendingForm(pending);
       notice('결제 완료! 정밀 리포트를 만드는 중이에요…', 'ok');
       await analyze();
       return;
     }
-
-    renderPassChip(data.pass, false);
+    clearPending();
     notice('결제 완료! 이용권이 적용되었습니다. 사진을 올리면 정밀 리포트가 열립니다.', 'ok');
   }
 
@@ -872,7 +958,7 @@
   function openModal(type) {
     const map = {
       terms: ['이용약관', '본 서비스는 네이키드진(155-23-01782)이 제공하는 AI 기반 스미싱·견적서·계약서 참고 판독 서비스입니다.\n\n1. 서비스 내용: 이용자가 업로드한 문자 캡처·견적서·계약서 이미지 또는 텍스트를 AI가 분석해 위험도와 근거, 권장 조치를 제공합니다.\n2. 무료 이용: 최초 1회에 한해 위험도·점수와 요약을 무료로 제공합니다.\n3. 유료 이용: 1회 정밀 리포트(3,900원) 또는 30일 무제한 패스(4,900원) 결제 후 상세 분석을 열람할 수 있습니다.\n4. 한계: 분석 결과는 참고용이며 최종 법적·재무적 판단의 책임은 이용자 본인에게 있습니다. AI는 사실관계를 완전히 확인할 수 없습니다.\n5. 금지: 타인의 개인정보를 동의 없이 업로드하는 행위, 서비스 결과를 상업적으로 재판매하는 행위.'],
-      privacy: ['개인정보처리방침', '1. 수집 항목: 이용자가 업로드한 이미지·텍스트, 결제 승인 정보(주문번호·결제수단·승인시각), 접속 기록.\n2. 이용 목적: AI 위험 판독, 결제 승인 및 이용권 발급, 고객 문의 대응.\n3. 보관: 업로드 원본은 분석 목적으로만 사용하며 판독 후 서버에 영구 저장하지 않습니다(결제 후 재열람을 위한 임시 보관은 최대 1시간).\n4. 제3자 제공: 결제 처리를 위해 토스페이먼츠에 결제 정보를 전달하며, AI 분석을 위해 OpenAI API로 입력 내용이 전송됩니다. 그 외 제3자에게 제공하지 않습니다.\n5. 파기: 목적 달성 시 지체 없이 파기합니다.\n6. 문의: h_yz1314@naver.com / 010-2063-1314'],
+      privacy: ['개인정보처리방침', '1. 수집 항목: 이용자가 업로드한 이미지·텍스트, 결제 승인 정보(주문번호·결제수단·승인시각), 접속 기록.\n2. 이용 목적: AI 위험 판독, 결제 승인 및 이용권 발급, 고객 문의 대응.\n3. 보관: 업로드 원본은 분석 목적으로만 사용하며 판독 후 서버에 영구 저장하지 않습니다(결제 후 재열람을 위한 임시 보관은 최대 1시간).\n4. 제3자 제공: 결제 처리를 위해 페이앱(PayApp)에 결제 요청 정보(상품·금액·휴대폰 번호)를 전달하며, AI 분석을 위해 OpenAI API로 입력 내용이 전송됩니다. 그 외 제3자에게 제공하지 않습니다.\n5. 파기: 목적 달성 시 지체 없이 파기합니다.\n6. 문의: h_yz1314@naver.com / 010-2063-1314'],
       refund: ['환불 및 취소 규정', '1. 1회 정밀 판독 리포트(3,900원): 리포트를 열람하기 전에는 결제일로부터 7일 이내 전액 환불됩니다. 리포트를 열람한 후에는 디지털 콘텐츠 제공이 완료된 것으로 보아 환불이 제한됩니다.\n2. 가족 안심 패스(4,900원 / 30일): 결제일로부터 7일 이내이고 서비스를 전혀 사용하지 않은 경우 전액 환불됩니다. 사용한 경우 잔여 기간을 일할 계산하여 환불합니다.\n3. 환불 요청: h_yz1314@naver.com 또는 010-2063-1314 로 주문번호와 함께 요청해 주시면 영업일 3일 이내 처리합니다.\n4. 결제 오류·중복 결제: 확인 후 전액 환불합니다.']
     };
     const item = map[type];
@@ -885,7 +971,7 @@
   // ---------------------------------------------------------------- 시작
   (async function init() {
     await loadConfig();
-    await handlePaymentReturn();
+    await handlePayappReturn();
   })();
 </script>
 </body>
