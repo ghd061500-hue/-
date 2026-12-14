@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>세이프체크 · 10초 AI 위험 판독기</title>
+<meta name="description" content="문자·견적서·계약서 사진을 올리면 AI가 스미싱·바가지·독소조항을 10초 안에 판독합니다. 첫 1회는 무료로 위험도와 요약을 확인하세요.">
 <script src="https://js.tosspayments.com/v2/standard"></script>
 <style>
   :root {
@@ -15,6 +16,7 @@
     --line: #DCE3EE;
     --navy: #0F172A;
     --blue: #2563EB;
+    --blue-soft: #DBEAFE;
     --red: #DC2626;
     --red-soft: #FEE2E2;
     --amber: #D97706;
@@ -27,8 +29,9 @@
     margin: 0;
     background: var(--bg);
     color: var(--ink);
-    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
     line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
   }
   .wrap { max-width: 780px; margin: 0 auto; padding: 20px 16px 48px; }
   .header {
@@ -38,6 +41,7 @@
     padding: 22px 20px;
     margin-bottom: 16px;
   }
+  .header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .tag {
     display: inline-block;
     font-size: 11px;
@@ -47,7 +51,19 @@
     padding: 4px 10px;
     border-radius: 999px;
   }
-  .header h1 { margin: 10px 0 6px; font-size: 24px; }
+  .pass-chip {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.12);
+    color: #E2E8F0;
+    border: 1px solid rgba(255,255,255,0.18);
+    white-space: nowrap;
+  }
+  .pass-chip.on { background: rgba(22,163,74,0.24); color: #86EFAC; border-color: rgba(134,239,172,0.4); }
+  .pass-chip.used { background: rgba(217,119,6,0.22); color: #FDE68A; border-color: rgba(253,230,138,0.4); }
+  .header h1 { margin: 10px 0 6px; font-size: 24px; letter-spacing: -0.4px; }
   .header p { margin: 0; font-size: 14px; opacity: 0.85; }
 
   .card {
@@ -75,6 +91,7 @@
     padding: 10px 6px;
     border-radius: 9px;
     cursor: pointer;
+    font-family: inherit;
   }
   .tab.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
 
@@ -100,6 +117,7 @@
     font-size: 14px;
     resize: vertical;
   }
+  textarea:focus { outline: 2px solid var(--blue-soft); border-color: var(--blue); }
   .btn {
     width: 100%;
     margin-top: 10px;
@@ -111,29 +129,100 @@
     cursor: pointer;
     background: var(--blue);
     color: #FFF;
+    font-family: inherit;
+    transition: transform .06s ease, opacity .15s ease;
   }
+  .btn:active { transform: scale(0.99); }
+  .btn:disabled { opacity: .6; cursor: progress; }
   .btn-pay { background: #0F172A; }
+  .btn-alt { background: #FFFFFF; color: #0F172A; border: 1.5px solid #0F172A; }
+  .hint { font-size: 12px; color: var(--ink-muted); margin: 8px 0 0; text-align: center; }
 
-  .result-box { display: none; border-radius: 14px; padding: 18px; margin-bottom: 14px; border: 1.5px solid var(--line); }
+  .result-box { display: none; border-radius: 14px; padding: 18px; margin-bottom: 14px; border: 1.5px solid var(--line); background: var(--surface); }
   .result-box.show { display: block; }
-  .result-box.danger { background: var(--red-soft); border-color: var(--red); }
-  .result-box.warn { background: var(--amber-soft); border-color: var(--amber); }
-  .result-box.safe { background: var(--green-soft); border-color: var(--green); }
+  .result-box.danger { border-color: var(--red); background: linear-gradient(180deg, #FFF 0%, var(--red-soft) 100%); }
+  .result-box.warn { border-color: var(--amber); background: linear-gradient(180deg, #FFF 0%, var(--amber-soft) 100%); }
+  .result-box.safe { border-color: var(--green); background: linear-gradient(180deg, #FFF 0%, var(--green-soft) 100%); }
 
-  .pricing-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 10px;
+  .verdict { display: flex; gap: 14px; align-items: center; }
+  .score-ring {
+    --ring: #D97706;
+    flex: 0 0 auto;
+    width: 84px; height: 84px;
+    border-radius: 50%;
+    background: conic-gradient(var(--ring) 0deg, var(--ring) var(--deg, 0deg), #E5E7EB var(--deg, 0deg));
+    display: grid; place-items: center;
+    position: relative;
   }
-  @media (min-width: 640px) { .pricing-grid { grid-template-columns: 1fr 1fr; } }
-  .plan {
-    border: 1.5px solid var(--line);
+  .score-ring::after {
+    content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--surface);
+  }
+  .score-ring span { position: relative; z-index: 1; font-size: 24px; font-weight: 800; line-height: 1; }
+  .score-ring small { position: relative; z-index: 1; font-size: 11px; color: var(--ink-muted); display: block; text-align: center; }
+  .level-pill {
+    display: inline-block; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
+    background: var(--amber-soft); color: var(--amber); margin-bottom: 6px;
+  }
+  .level-pill.danger { background: var(--red-soft); color: var(--red); }
+  .level-pill.safe { background: var(--green-soft); color: var(--green); }
+  .summary { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.55; }
+
+  .teaser { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-muted); }
+
+  .paywall-block { position: relative; margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 14px; }
+  .locked-preview { filter: blur(5px); opacity: .5; user-select: none; pointer-events: none; }
+  .skel-line { height: 11px; border-radius: 6px; background: #CBD5E1; margin-bottom: 9px; }
+  .skel-line.w70 { width: 70%; } .skel-line.w85 { width: 85%; } .skel-line.w50 { width: 50%; }
+  .paywall-cta {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 10px; background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.94) 45%);
     border-radius: 12px;
-    padding: 16px;
   }
+  .paywall-cta h4 { margin: 2px 0 4px; font-size: 15px; }
+  .paywall-cta p { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-muted); max-width: 330px; }
+  .cta-row { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; max-width: 330px; }
+  .cta-row .btn { margin-top: 0; padding: 12px; font-size: 14px; }
+  @media (min-width: 520px) { .cta-row { grid-template-columns: 1fr 1fr; } }
+
+  .section-title { font-size: 13px; font-weight: 800; color: var(--ink-muted); letter-spacing: .2px; margin: 16px 0 8px; text-transform: none; }
+  .reason-list { margin: 0; padding-left: 18px; font-size: 14px; }
+  .reason-list li { margin-bottom: 6px; }
+  .action-box { background: var(--navy); color: #FFF; border-radius: 11px; padding: 13px 14px; font-size: 14px; font-weight: 700; }
+  .item-card { border: 1px solid var(--line); border-radius: 11px; padding: 12px 13px; margin-bottom: 9px; background: #FFF; }
+  .item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+  .item-head strong { font-size: 14px; }
+  .sev { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .sev.high { background: var(--red-soft); color: var(--red); }
+  .sev.medium { background: var(--amber-soft); color: var(--amber); }
+  .sev.low { background: var(--green-soft); color: var(--green); }
+  .item-detail { margin: 0; font-size: 13.5px; color: #334155; }
+  .item-fix { margin: 7px 0 0; font-size: 13px; background: var(--blue-soft); border-radius: 8px; padding: 8px 10px; color: #1E3A8A; }
+  .steps { margin: 0; padding-left: 18px; font-size: 13.5px; }
+  .steps li { margin-bottom: 5px; }
+  .disclaimer { margin: 14px 0 0; font-size: 11.5px; color: var(--ink-muted); border-top: 1px solid var(--line); padding-top: 10px; }
+  .report-meta { margin: 10px 0 0; font-size: 11.5px; color: var(--ink-muted); display: flex; gap: 10px; flex-wrap: wrap; }
+
+  .notice {
+    display: none; border-radius: 11px; padding: 11px 13px; font-size: 13px; margin-bottom: 12px;
+    background: var(--amber-soft); color: #92400E; border: 1px solid #FCD34D;
+  }
+  .notice.show { display: block; }
+  .notice.error { background: var(--red-soft); color: #991B1B; border-color: #FCA5A5; }
+  .notice.ok { background: var(--green-soft); color: #166534; border-color: #86EFAC; }
+
+  .pricing-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 640px) { .pricing-grid { grid-template-columns: 1fr 1fr; } }
+  .plan { border: 1.5px solid var(--line); border-radius: 12px; padding: 16px; position: relative; }
+  .plan.featured { border-color: var(--blue); box-shadow: 0 4px 14px rgba(37,99,235,0.1); }
+  .badge-best { position: absolute; top: -10px; right: 12px; font-size: 10.5px; font-weight: 800; background: var(--blue); color: #FFF; padding: 3px 8px; border-radius: 999px; }
   .plan h3 { margin: 0 0 4px; font-size: 16px; }
   .plan .price { font-size: 22px; font-weight: 800; margin: 6px 0; color: var(--blue); }
+  .plan .price small { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
   .plan p { margin: 0 0 12px; font-size: 13px; color: var(--ink-muted); }
+  .plan ul { margin: 0 0 12px; padding-left: 16px; font-size: 12.5px; color: #334155; }
+  .plan ul li { margin-bottom: 4px; }
+  .pg-status { font-size: 12px; margin-top: 10px; color: var(--ink-muted); text-align: center; }
+  .pg-status.pending { color: #92400E; background: var(--amber-soft); border-radius: 8px; padding: 8px 10px; }
 
   footer {
     margin-top: 28px;
@@ -152,6 +241,7 @@
     align-items: center;
     justify-content: center;
     padding: 16px;
+    z-index: 50;
   }
   .modal-bg.open { display: flex; }
   .modal {
@@ -163,15 +253,32 @@
     overflow-y: auto;
     padding: 20px;
   }
+  .modal h3 { margin: 0 0 10px; font-size: 17px; }
+  .modal p { font-size: 13px; white-space: pre-line; margin: 0; color: #334155; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
+    background: #0F172A; color: #FFF; font-size: 13px; font-weight: 600; padding: 12px 16px;
+    border-radius: 11px; max-width: 88vw; text-align: center; opacity: 0; pointer-events: none;
+    transition: opacity .2s ease, transform .2s ease; z-index: 60; line-height: 1.45;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.4); border-top-color: #FFF; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="header">
-    <span class="tag">SAFECHECK AI · 실시간 위험 판독</span>
+    <div class="header-top">
+      <span class="tag">SAFECHECK AI · 실시간 위험 판독</span>
+      <span class="pass-chip" id="passChip">이용권 확인 중…</span>
+    </div>
     <h1>세이프체크 · 10초 위험 판독기</h1>
     <p>문자 캡처 · 견적서 · 계약서 사진을 올리면 AI가 스미싱·바가지·독소조항을 즉시 분석합니다.</p>
   </header>
+
+  <div class="notice" id="globalNotice"></div>
 
   <div class="tabs">
     <button type="button" class="tab active" data-mode="smishing">📩 스미싱 판독</button>
@@ -189,30 +296,88 @@
 
     <textarea id="textInput" rows="4" placeholder="추가로 확인할 문자 내용, 링크, 계약 문구가 있다면 붙여넣어 주세요."></textarea>
     <button type="button" class="btn" id="analyzeBtn">🔍 AI 10초 정밀 판독하기</button>
+    <p class="hint" id="trialHint">첫 1회는 무료 — 위험도·점수와 2줄 요약을 바로 확인할 수 있어요.</p>
   </section>
 
   <div class="result-box" id="resultBox">
-    <h3 id="resSummary" style="margin:0 0 8px;"></h3>
-    <ul id="resReasons" style="margin:0 0 10px; padding-left:18px;"></ul>
-    <div id="resAction" style="font-weight:700;"></div>
+    <div class="verdict">
+      <div class="score-ring" id="scoreRing"><div><span id="scoreNum">0</span><small>점</small></div></div>
+      <div style="min-width:0;">
+        <span class="level-pill" id="levelPill">분석 대기</span>
+        <p class="summary" id="resSummary"></p>
+      </div>
+    </div>
+
+    <p class="teaser" id="resTeaser"></p>
+
+    <div class="paywall-block" id="paywallBlock" hidden>
+      <div class="locked-preview" aria-hidden="true">
+        <div class="skel-line w85"></div>
+        <div class="skel-line w70"></div>
+        <div class="skel-line w85"></div>
+        <div class="skel-line w50"></div>
+        <div class="skel-line w70"></div>
+      </div>
+      <div class="paywall-cta">
+        <div style="font-size:22px;">🔒</div>
+        <h4>정밀 리포트는 잠겨 있어요</h4>
+        <p>세부 조항별 분석 · 수정 권고안 · 링크/QR 판독 · 다음 단계 지침이 포함됩니다.</p>
+        <div class="cta-row">
+          <button type="button" class="btn btn-pay" data-plan="single">3,900원 · 이 리포트 열기</button>
+          <button type="button" class="btn btn-alt" data-plan="monthly">4,900원 · 30일 무제한</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="fullArea" hidden>
+      <div class="section-title">핵심 근거</div>
+      <ul class="reason-list" id="resReasons"></ul>
+
+      <div class="section-title">지금 해야 할 일</div>
+      <div class="action-box" id="resAction"></div>
+
+      <div id="detailsWrap">
+        <div class="section-title">항목별 정밀 분석</div>
+        <div id="resItems"></div>
+
+        <div id="nextStepsWrap">
+          <div class="section-title">다음 단계</div>
+          <ol class="steps" id="resSteps"></ol>
+        </div>
+      </div>
+
+      <div class="report-meta" id="reportMeta"></div>
+      <p class="disclaimer">본 리포트는 AI 참고 판단이며, 법적 효력이나 최종 결정을 대신하지 않습니다. 금전·계약 관련 결정은 반드시 본인이 확인하세요.</p>
+    </div>
   </div>
 
-  <section class="card">
-    <h2 style="margin:0 0 12px; font-size:17px;">💳 정밀 AI 판독 이용권</h2>
+  <section class="card" id="pricingCard">
+    <h2 style="margin:0 0 4px; font-size:17px;">💳 정밀 AI 판독 이용권</h2>
+    <p style="margin:0 0 14px; font-size:13px; color:var(--ink-muted);">무료 맛보기로 위험도는 확인했어요. 정밀 리포트는 아래 이용권으로 열립니다.</p>
     <div class="pricing-grid">
       <div class="plan">
         <h3>1회 정밀 판독 리포트</h3>
-        <div class="price">3,900원</div>
-        <p>견적서·계약서 사진 1건 정밀 분석 및 수정 권고안 제공</p>
-        <button type="button" class="btn btn-pay" onclick="requestPay('1회 정밀 판독 리포트', 3900)">3,900원 결제하기</button>
+        <div class="price">3,900원 <small>/ 1건</small></div>
+        <ul>
+          <li>사진 1건 항목별 정밀 분석</li>
+          <li>독소조항·과다청구 근거와 수정 문구</li>
+          <li>구매일로부터 30일 내 사용</li>
+        </ul>
+        <button type="button" class="btn btn-pay" data-plan="single">3,900원 결제하기</button>
       </div>
-      <div class="plan">
+      <div class="plan featured">
+        <span class="badge-best">가족에게 인기</span>
         <h3>가족 안심 패스 (30일)</h3>
-        <div class="price">4,900원</div>
-        <p>30일간 무제한 스미싱·계약서·견적서 판독 이용</p>
-        <button type="button" class="btn btn-pay" onclick="requestPay('가족 안심 패스 30일', 4900)">4,900원 결제하기</button>
+        <div class="price">4,900원 <small>/ 30일</small></div>
+        <ul>
+          <li>30일간 스미싱·계약서·견적서 무제한</li>
+          <li>부모님 문자·가족 견적서까지 함께 확인</li>
+          <li>기간 내 횟수 제한 없음</li>
+        </ul>
+        <button type="button" class="btn" data-plan="monthly">4,900원 결제하기</button>
       </div>
     </div>
+    <div class="pg-status" id="pgStatus">결제 수단 연결 상태를 확인하는 중…</div>
   </section>
 
   <footer>
@@ -226,101 +391,502 @@
 <div class="modal-bg" id="modalBg" onclick="if(event.target===this)this.classList.remove('open')">
   <div class="modal">
     <h3 id="modalTitle"></h3>
-    <p id="modalBody" style="font-size:13px; white-space:pre-line;"></p>
+    <p id="modalBody"></p>
     <button type="button" class="btn" onclick="document.getElementById('modalBg').classList.remove('open')">닫기</button>
   </div>
 </div>
 
-<script>
-  let currentMode = 'smishing';
-  let imageDataUrl = '';
-  const TOSS_CLIENT_KEY = 'test_ck_PLACEHOLDER'; // 토스페이먼츠 발급 후 실제 클라이언트 키 입력
+<div class="toast" id="toast"></div>
 
+<script>
+  const state = {
+    mode: 'smishing',
+    image: '',
+    scanId: null,
+    pass: null,
+    config: null,
+    lastResult: null,
+    analyzing: false
+  };
+
+  const PASS_TOKEN_KEY = 'sc_pass_token';
+  const PENDING_KEY = 'sc_pending';
+  const CUSTOMER_KEY = 'sc_customer_key';
+
+  const PLANS = {
+    single: { plan: 'single', amount: 3900, name: '세이프체크 1회 정밀 판독 리포트' },
+    monthly: { plan: 'monthly', amount: 4900, name: '세이프체크 가족 안심 패스 30일' }
+  };
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  function readPassToken() {
+    try { return localStorage.getItem(PASS_TOKEN_KEY) || ''; } catch (e) { return ''; }
+  }
+  function savePassToken(token) {
+    if (!token) return;
+    try { localStorage.setItem(PASS_TOKEN_KEY, token); } catch (e) {}
+  }
+  function passHeaders() {
+    const t = readPassToken();
+    return t ? { 'X-Pass-Token': t } : {};
+  }
+
+  function toast(message, ms) {
+    const el = $('toast');
+    el.innerHTML = message;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), ms || 4200);
+  }
+
+  function notice(message, kind) {
+    const el = $('globalNotice');
+    if (!message) { el.className = 'notice'; el.textContent = ''; return; }
+    el.className = 'notice show' + (kind ? ' ' + kind : '');
+    el.innerHTML = message;
+  }
+
+  function randomToken(len) {
+    try {
+      const bytes = new Uint8Array(len);
+      (window.crypto || window.msCrypto).getRandomValues(bytes);
+      return Array.from(bytes).map(b => (b % 36).toString(36)).join('');
+    } catch (e) {
+      let out = '';
+      while (out.length < len) out += Math.random().toString(36).slice(2);
+      return out.slice(0, len);
+    }
+  }
+
+  function customerKey() {
+    let key = '';
+    try { key = localStorage.getItem(CUSTOMER_KEY) || ''; } catch (e) {}
+    // 토스 customerKey: 22~255자 (영문·숫자·- _ = . @)
+    if (key.length < 22) {
+      key = 'sc_' + randomToken(24);
+      try { localStorage.setItem(CUSTOMER_KEY, key); } catch (e) {}
+    }
+    return key;
+  }
+
+  // ---------------------------------------------------------------- 이용권 상태
+  function renderPassChip(pass, trialAvailable) {
+    const chip = $('passChip');
+    if (pass && pass.active) {
+      if (pass.plan === 'monthly') {
+        chip.className = 'pass-chip on';
+        chip.textContent = `안심 패스 30일 · D-${pass.daysLeft}`;
+      } else {
+        chip.className = 'pass-chip on';
+        chip.textContent = `1회권 ${pass.credits}건 남음`;
+      }
+      $('trialHint').textContent = '이용권으로 정밀 리포트 전체를 열람할 수 있어요.';
+      $('trialHint').style.color = 'var(--green)';
+      return;
+    }
+    if (pass && pass.plan === 'single' && !pass.active) {
+      chip.className = 'pass-chip used';
+      chip.textContent = '1회권 사용 완료';
+    } else if (trialAvailable === false) {
+      chip.className = 'pass-chip used';
+      chip.textContent = '무료 맛보기 사용됨';
+    } else {
+      chip.className = 'pass-chip';
+      chip.textContent = '무료 맛보기 1회 남음';
+    }
+    $('trialHint').textContent = '첫 1회는 무료 — 위험도·점수와 2줄 요약을 바로 확인할 수 있어요.';
+    $('trialHint').style.color = '';
+  }
+
+  async function loadConfig() {
+    try {
+      const r = await fetch('/api/config', { headers: passHeaders(), cache: 'no-store' });
+      const data = await r.json();
+      state.config = data;
+      state.pass = data.pass || null;
+      if (data.tossConfigured) {
+        $('pgStatus').className = 'pg-status';
+        $('pgStatus').textContent = '카드 · 카카오페이 · 네이버페이 등 토스페이먼츠 결제 지원';
+      } else {
+        $('pgStatus').className = 'pg-status pending';
+        $('pgStatus').textContent = '지금은 PG 심사/키 입력 전이라 테스트 모드예요. 키가 등록되면 실제 결제창이 열립니다.';
+        notice('결제 연동 준비 중입니다(PG 심사·키 등록). 지금은 <b>무료 맛보기 1회</b>로 위험도와 요약을 확인하실 수 있어요.', '');
+      }
+      renderPassChip(state.pass, data.trialAvailable);
+    } catch (e) {
+      $('pgStatus').className = 'pg-status pending';
+      $('pgStatus').textContent = '서버 상태를 확인하지 못했습니다. 새로고침 후 다시 시도해 주세요.';
+      renderPassChip(null, true);
+    }
+  }
+
+  // ---------------------------------------------------------------- 입력
   document.querySelectorAll('.tab').forEach(t => {
     t.onclick = () => {
       document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
       t.classList.add('active');
-      currentMode = t.dataset.mode;
+      state.mode = t.dataset.mode;
+      state.scanId = null;
     };
   });
 
-  document.getElementById('photoInput').onchange = (e) => {
+  $('photoInput').onchange = (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = ev => {
-      imageDataUrl = ev.target.result;
-      const img = document.getElementById('previewImg');
-      img.src = imageDataUrl;
+    reader.onload = async (ev) => {
+      let dataUrl = ev.target.result;
+      try { dataUrl = await compressImage(dataUrl, 1400, 0.82); } catch (err) { /* 원본 사용 */ }
+      state.image = dataUrl;
+      const img = $('previewImg');
+      img.src = dataUrl;
       img.style.display = 'inline-block';
+      state.scanId = null;
     };
     reader.readAsDataURL(file);
   };
 
-  document.getElementById('analyzeBtn').onclick = async () => {
-    const text = document.getElementById('textInput').value.trim();
-    if (!text && !imageDataUrl) {
-      document.getElementById('resSummary').textContent = '사진을 올리거나 내용을 입력해 주세요.';
-      document.getElementById('resultBox').className = 'result-box show warn';
-      return;
-    }
-    const btn = document.getElementById('analyzeBtn');
-    btn.textContent = '분석 중...';
-    btn.disabled = true;
-    try {
-      const r = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: currentMode, text, image: imageDataUrl })
-      });
-      const data = await r.json();
-      if (data.ok && data.result) {
-        const res = data.result;
-        document.getElementById('resultBox').className = 'result-box show ' + (res.level || 'warn');
-        document.getElementById('resSummary').textContent = `[위험도 ${res.score || 0}점] ${res.summary || ''}`;
-        document.getElementById('resReasons').innerHTML = (res.reasons || []).map(x => `<li>${x}</li>`).join('');
-        document.getElementById('resAction').textContent = res.action || '';
-      } else {
-        document.getElementById('resultBox').className = 'result-box show warn';
-        document.getElementById('resSummary').textContent = '서버 API 키 설정이 필요합니다: ' + (data.error || '');
-      }
-    } catch (err) {
-      document.getElementById('resultBox').className = 'result-box show warn';
-      document.getElementById('resSummary').textContent = '네트워크 오류가 발생했습니다.';
-    } finally {
-      btn.textContent = '🔍 AI 10초 정밀 판독하기';
-      btn.disabled = false;
-    }
-  };
-
-  async function requestPay(orderName, amount) {
-    if (TOSS_CLIENT_KEY.includes('PLACEHOLDER')) {
-      document.getElementById('resSummary').textContent = '토스페이먼츠 클라이언트 키 연결 후 실제 결제창이 열립니다.';
-      document.getElementById('resultBox').className = 'result-box show warn';
-      return;
-    }
-    const tossPayments = TossPayments(TOSS_CLIENT_KEY);
-    const payment = tossPayments.payment({ customerKey: 'ANONYMOUS' });
-    await payment.requestPayment({
-      method: 'CARD',
-      amount: { currency: 'KRW', value: amount },
-      orderId: 'SAFE-' + Date.now(),
-      orderName,
-      successUrl: window.location.origin + '/?pay=success',
-      failUrl: window.location.origin + '/?pay=fail'
+  function compressImage(dataUrl, maxSide, quality) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        if (scale >= 1 && dataUrl.length < 900000) return resolve(dataUrl);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = reject;
+      img.src = dataUrl;
     });
   }
 
+  // ---------------------------------------------------------------- 분석
+  async function analyze() {
+    if (state.analyzing) return;
+    const text = $('textInput').value.trim();
+    if (!text && !state.image && !state.scanId) {
+      notice('사진을 올리거나 내용을 입력해 주세요.', 'error');
+      return;
+    }
+    const btn = $('analyzeBtn');
+    state.analyzing = true;
+    const original = btn.innerHTML;
+    btn.innerHTML = '<span class="spinner"></span>AI가 사진을 읽고 있어요…';
+    btn.disabled = true;
+    notice('');
+
+    try {
+      const payload = { mode: state.mode, text: text, image: state.image, passToken: readPassToken() };
+      if (state.scanId) payload.scanId = state.scanId;
+      const r = await fetch('/api/analyze', {
+        method: 'POST',
+        headers: Object.assign({ 'Content-Type': 'application/json' }, passHeaders()),
+        body: JSON.stringify(payload)
+      });
+      const data = await r.json().catch(() => ({}));
+
+      if (data.code === 'payment_required' || r.status === 402) {
+        renderPaywallState(data);
+        return;
+      }
+      if (!data.ok) {
+        notice(esc(data.error || '분석에 실패했습니다.'), 'error');
+        return;
+      }
+      if (data.access === 'full' && data.result) {
+        state.lastResult = data.result;
+        if (data.pass) { state.pass = data.pass; }
+        renderFull(data.result, data.pass);
+        renderPassChip(state.pass || data.pass, false);
+        notice('');
+        scrollToResult();
+      } else if (data.preview) {
+        if (data.preview.scanId) {
+          state.scanId = data.preview.scanId;
+          savePending();
+        }
+        if (data.pass) { state.pass = data.pass; }
+        renderPreview(data.preview);
+        scrollToResult();
+      }
+    } catch (err) {
+      notice('네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', 'error');
+    } finally {
+      state.analyzing = false;
+      btn.innerHTML = original;
+      btn.disabled = false;
+    }
+  }
+  $('analyzeBtn').onclick = analyze;
+
+  function savePending() {
+    try {
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify({
+        mode: state.mode,
+        text: $('textInput').value.trim(),
+        image: state.image,
+        scanId: state.scanId
+      }));
+    } catch (e) {
+      try {
+        sessionStorage.setItem(PENDING_KEY, JSON.stringify({ mode: state.mode, text: '', image: '', scanId: state.scanId }));
+      } catch (e2) {}
+    }
+  }
+  function readPending() {
+    try { return JSON.parse(sessionStorage.getItem(PENDING_KEY) || 'null'); } catch (e) { return null; }
+  }
+  function clearPending() {
+    try { sessionStorage.removeItem(PENDING_KEY); } catch (e) {}
+  }
+
+  function scrollToResult() {
+    const box = $('resultBox');
+    if (!box.classList.contains('show')) return;
+    setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  }
+
+  function levelLabel(level) {
+    return level === 'danger' ? '위험' : level === 'safe' ? '안전' : '주의';
+  }
+
+  function setVerdict(level, score) {
+    const lv = (level === 'danger' || level === 'safe') ? level : 'warn';
+    $('resultBox').className = 'result-box show ' + lv;
+    const pill = $('levelPill');
+    pill.className = 'level-pill ' + lv;
+    pill.textContent = levelLabel(lv);
+    $('scoreNum').textContent = String(score || 0);
+    const color = lv === 'danger' ? '#DC2626' : lv === 'safe' ? '#16A34A' : '#D97706';
+    const ring = $('scoreRing');
+    ring.style.setProperty('--ring', color);
+    ring.style.setProperty('--deg', Math.round((Math.max(0, Math.min(100, score || 0)) / 100) * 360) + 'deg');
+  }
+
+  function renderPreview(preview) {
+    setVerdict(preview.level, preview.score);
+    $('resSummary').textContent = preview.summary || '';
+    const bits = [];
+    if (preview.reason_count) bits.push(`위험 신호 ${preview.reason_count}건`);
+    if (preview.detail_count) bits.push(`정밀 점검 항목 ${preview.detail_count}개`);
+    $('resTeaser').textContent = bits.length
+      ? bits.join(' · ') + ' 확인됨 — 세부 내용은 정밀 리포트에서 공개됩니다.'
+      : '세부 근거와 조치안은 정밀 리포트에서 공개됩니다.';
+    $('paywallBlock').hidden = false;
+    $('fullArea').hidden = true;
+    $('pricingCard').style.display = '';
+  }
+
+  function renderPaywallState(data) {
+    $('resultBox').className = 'result-box show warn';
+    $('levelPill').className = 'level-pill';
+    $('levelPill').textContent = '이용권 필요';
+    $('scoreNum').textContent = '—';
+    $('scoreRing').style.setProperty('--ring', '#94A3B8');
+    $('scoreRing').style.setProperty('--deg', '0deg');
+    $('resSummary').textContent = '무료 맛보기를 이미 사용하셨어요. 사진을 다시 올리면 정밀 리포트가 바로 만들어집니다.';
+    $('resTeaser').textContent = '3,900원 1회권 또는 4,900원 30일 패스로 계속 판독할 수 있어요.';
+    $('paywallBlock').hidden = true;
+    $('fullArea').hidden = true;
+    $('pricingCard').style.display = '';
+    notice('무료 맛보기 1회를 사용하셨습니다. 이용권을 선택하면 정밀 리포트가 열립니다.', '');
+    $('pricingCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function renderFull(result, pass) {
+    setVerdict(result.level, result.score);
+    $('resSummary').textContent = result.summary || '';
+    $('paywallBlock').hidden = true;
+    $('fullArea').hidden = false;
+
+    const reasons = Array.isArray(result.reasons) ? result.reasons : [];
+    $('resReasons').innerHTML = reasons.length
+      ? reasons.map(r => `<li>${esc(r)}</li>`).join('')
+      : '<li>세부 위험 신호가 발견되지 않았습니다.</li>';
+
+    $('resAction').textContent = result.action || '특이사항이 없습니다.';
+
+    const details = result.details || {};
+    const items = Array.isArray(details.items) ? details.items : [];
+    $('resItems').innerHTML = items.length
+      ? items.map(it => {
+          const sev = (it.severity === 'high' || it.severity === 'low') ? it.severity : 'medium';
+          const sevLabel = sev === 'high' ? '높음' : sev === 'low' ? '낮음' : '중간';
+          return `<div class="item-card">
+            <div class="item-head"><strong>${esc(it.title || '확인 항목')}</strong><span class="sev ${sev}">위험도 ${sevLabel}</span></div>
+            <p class="item-detail">${esc(it.detail || '')}</p>
+            ${it.fix ? `<p class="item-fix">✅ ${esc(it.fix)}</p>` : ''}
+          </div>`;
+        }).join('')
+      : '<p class="item-detail">항목별 세부 내역이 없습니다.</p>';
+
+    const steps = Array.isArray(details.next_steps) ? details.next_steps : [];
+    $('nextStepsWrap').hidden = steps.length === 0;
+    $('resSteps').innerHTML = steps.map(s => `<li>${esc(s)}</li>`).join('');
+
+    if (details.verdict_line) {
+      $('resTeaser').textContent = details.verdict_line;
+    } else {
+      $('resTeaser').textContent = '';
+    }
+
+    const meta = [];
+    meta.push(`판독 시각 ${new Date().toLocaleString('ko-KR', { hour12: false })}`);
+    if (pass && pass.active && pass.plan === 'monthly') meta.push(`안심 패스 D-${pass.daysLeft}`);
+    if (pass && pass.plan === 'single') meta.push(pass.credits > 0 ? `1회권 ${pass.credits}건 남음` : '1회권 사용 완료');
+    $('reportMeta').innerHTML = meta.map(m => `<span>${esc(m)}</span>`).join('');
+    clearPending();
+  }
+
+  // ---------------------------------------------------------------- 결제
+  document.querySelectorAll('[data-plan]').forEach(btn => {
+    btn.addEventListener('click', () => requestPay(btn.dataset.plan));
+  });
+
+  async function requestPay(planKey) {
+    const spec = PLANS[planKey];
+    if (!spec) return;
+    const cfg = state.config || {};
+    if (!cfg.tossConfigured) {
+      const hasClient = !!cfg.tossClientKey;
+      notice(
+        (hasClient
+          ? '결제 승인 키(TOSS_SECRET_KEY)가 아직 등록되지 않아 실제 결제가 진행되지 않습니다. '
+          : '토스페이먼츠 키가 아직 등록되지 않아 실제 결제창이 열리지 않습니다. ') +
+        'PG 심사·키 등록이 끝나면 카드·카카오페이로 바로 결제됩니다. 그동안은 무료 맛보기 1회를 이용해 주세요.',
+        'error'
+      );
+      $('pricingCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (typeof TossPayments === 'undefined') {
+      notice('결제 모듈을 불러오지 못했습니다. 네트워크(광고 차단 확장 프로그램 포함)를 확인한 뒤 새로고침해 주세요.', 'error');
+      return;
+    }
+
+    const orderId = 'SC-' + spec.plan + '-' + Date.now() + '-' + randomToken(6);
+    savePending();
+    try {
+      const tossPayments = TossPayments(cfg.tossClientKey);
+      const payment = tossPayments.payment({ customerKey: customerKey() });
+      await payment.requestPayment({
+        method: 'CARD',
+        amount: { currency: 'KRW', value: spec.amount },
+        orderId: orderId,
+        orderName: spec.name,
+        successUrl: window.location.origin + '/payment/success',
+        failUrl: window.location.origin + '/payment/fail'
+      });
+    } catch (err) {
+      const code = (err && err.code) || '';
+      if (code === 'USER_CANCEL' || code === 'PAY_PROCESS_CANCELED') {
+        toast('결제를 취소하셨어요. 필요할 때 다시 눌러 주세요.');
+      } else if (code === 'INVALID_CARD_COMPANY' || code === 'REJECT_CARD_COMPANY') {
+        toast('카드사 승인이 거절되었습니다. 다른 카드로 시도해 주세요.');
+      } else {
+        toast('결제창을 열지 못했어요: ' + esc((err && err.message) || code || '알 수 없는 오류'));
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- 결제 복귀 처리
+  async function handlePaymentReturn() {
+    const params = new URLSearchParams(window.location.search);
+    const paymentKey = params.get('paymentKey');
+    const orderId = params.get('orderId');
+    const amount = params.get('amount');
+    const errorCode = params.get('code');
+    const errorMessage = params.get('message');
+
+    if (errorCode) {
+      notice('결제가 완료되지 않았습니다. ' + esc(errorMessage || ('오류 코드 ' + errorCode)), 'error');
+      history.replaceState({}, '', '/');
+      return;
+    }
+    if (!paymentKey || !orderId || !amount) return;
+
+    notice('결제를 확인하고 있어요… 잠시만 기다려 주세요.');
+    const pending = readPending();
+    const body = { paymentKey: paymentKey, orderId: orderId, amount: Number(amount) };
+    if (pending && pending.scanId) body.scanId = pending.scanId;
+
+    let data = null;
+    try {
+      const r = await fetch('/api/payments/confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      data = await r.json();
+    } catch (e) {
+      notice('결제 확인 중 네트워크 오류가 발생했습니다. 잠시 후 새로고침해 주세요.', 'error');
+      return;
+    }
+    history.replaceState({}, '', window.location.pathname);
+
+    if (!data || !data.ok) {
+      notice('결제는 승인되었지만 이용권 발급에 문제가 있습니다: ' + esc((data && data.error) || '알 수 없는 오류') + '<br>고객센터 010-2063-1314 로 알려 주세요.', 'error');
+      return;
+    }
+
+    savePassToken(data.token);
+    state.pass = data.pass;
+
+    if (data.unlocked) {
+      state.lastResult = data.unlocked;
+      renderFull(data.unlocked, data.pass);
+      renderPassChip(data.pass, false);
+      notice('결제 완료! 정밀 리포트를 열었습니다.', 'ok');
+      scrollToResult();
+      clearPending();
+      return;
+    }
+
+    if (pending) {
+      state.mode = pending.mode || state.mode;
+      state.image = pending.image || '';
+      state.scanId = pending.scanId || null;
+      if (pending.text) $('textInput').value = pending.text;
+      if (state.image) { $('previewImg').src = state.image; $('previewImg').style.display = 'inline-block'; }
+      document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.mode === state.mode));
+      notice('결제 완료! 정밀 리포트를 만드는 중이에요…', 'ok');
+      await analyze();
+      return;
+    }
+
+    renderPassChip(data.pass, false);
+    notice('결제 완료! 이용권이 적용되었습니다. 사진을 올리면 정밀 리포트가 열립니다.', 'ok');
+  }
+
+  // ---------------------------------------------------------------- 약관
   function openModal(type) {
     const map = {
-      terms: ['이용약관', '본 서비스는 네이키드진(155-23-01782)이 제공하는 AI 기반 스미싱·견적서·계약서 참고 판독 서비스입니다. 분석 결과는 참고용이며 최종 법적·재무적 판단은 이용자 본인에게 있습니다.'],
-      privacy: ['개인정보처리방침', '업로드된 이미지 및 텍스트는 AI 위험 판독 목적에만 사용되며 판독 완료 후 서버에 영구 저장하지 않습니다.'],
-      refund: ['환불 및 취소 규정', '1회 정밀 판독 리포트는 디지털 콘텐츠 열람 전 전액 환불 가능하며, 30일 패스는 미사용 시 7일 이내 전액 환불, 사용 후에는 잔여 일수 기준으로 환불됩니다.']
+      terms: ['이용약관', '본 서비스는 네이키드진(155-23-01782)이 제공하는 AI 기반 스미싱·견적서·계약서 참고 판독 서비스입니다.\n\n1. 서비스 내용: 이용자가 업로드한 문자 캡처·견적서·계약서 이미지 또는 텍스트를 AI가 분석해 위험도와 근거, 권장 조치를 제공합니다.\n2. 무료 이용: 최초 1회에 한해 위험도·점수와 요약을 무료로 제공합니다.\n3. 유료 이용: 1회 정밀 리포트(3,900원) 또는 30일 무제한 패스(4,900원) 결제 후 상세 분석을 열람할 수 있습니다.\n4. 한계: 분석 결과는 참고용이며 최종 법적·재무적 판단의 책임은 이용자 본인에게 있습니다. AI는 사실관계를 완전히 확인할 수 없습니다.\n5. 금지: 타인의 개인정보를 동의 없이 업로드하는 행위, 서비스 결과를 상업적으로 재판매하는 행위.'],
+      privacy: ['개인정보처리방침', '1. 수집 항목: 이용자가 업로드한 이미지·텍스트, 결제 승인 정보(주문번호·결제수단·승인시각), 접속 기록.\n2. 이용 목적: AI 위험 판독, 결제 승인 및 이용권 발급, 고객 문의 대응.\n3. 보관: 업로드 원본은 분석 목적으로만 사용하며 판독 후 서버에 영구 저장하지 않습니다(결제 후 재열람을 위한 임시 보관은 최대 1시간).\n4. 제3자 제공: 결제 처리를 위해 토스페이먼츠에 결제 정보를 전달하며, AI 분석을 위해 OpenAI API로 입력 내용이 전송됩니다. 그 외 제3자에게 제공하지 않습니다.\n5. 파기: 목적 달성 시 지체 없이 파기합니다.\n6. 문의: h_yz1314@naver.com / 010-2063-1314'],
+      refund: ['환불 및 취소 규정', '1. 1회 정밀 판독 리포트(3,900원): 리포트를 열람하기 전에는 결제일로부터 7일 이내 전액 환불됩니다. 리포트를 열람한 후에는 디지털 콘텐츠 제공이 완료된 것으로 보아 환불이 제한됩니다.\n2. 가족 안심 패스(4,900원 / 30일): 결제일로부터 7일 이내이고 서비스를 전혀 사용하지 않은 경우 전액 환불됩니다. 사용한 경우 잔여 기간을 일할 계산하여 환불합니다.\n3. 환불 요청: h_yz1314@naver.com 또는 010-2063-1314 로 주문번호와 함께 요청해 주시면 영업일 3일 이내 처리합니다.\n4. 결제 오류·중복 결제: 확인 후 전액 환불합니다.']
     };
-    document.getElementById('modalTitle').textContent = map[type][0];
-    document.getElementById('modalBody').textContent = map[type][1];
-    document.getElementById('modalBg').classList.add('open');
+    const item = map[type];
+    $('modalTitle').textContent = item[0];
+    $('modalBody').textContent = item[1];
+    $('modalBg').classList.add('open');
   }
+  window.openModal = openModal;
+
+  // ---------------------------------------------------------------- 시작
+  (async function init() {
+    await loadConfig();
+    await handlePaymentReturn();
+  })();
 </script>
 </body>
 </html>
