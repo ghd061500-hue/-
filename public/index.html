@@ -944,7 +944,8 @@
     }
 
     const pending = readPending();
-    if (pending) {
+    const usablePending = !!(pending && (pending.scanId || (pending.text && pending.text.trim()) || pending.image));
+    if (usablePending) {
       restorePendingForm(pending);
       notice('결제 완료! 정밀 리포트를 만드는 중이에요…', 'ok');
       await analyze();
