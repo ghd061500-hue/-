@@ -169,19 +169,18 @@
 
   .teaser { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-muted); }
 
-  .paywall-block { position: relative; margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 14px; }
-  .locked-preview { filter: blur(5px); opacity: .5; user-select: none; pointer-events: none; }
-  .skel-line { height: 11px; border-radius: 6px; background: #CBD5E1; margin-bottom: 9px; }
+  .paywall-block { position: relative; margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 0; min-height: 236px; border-radius: 12px; overflow: hidden; }
+  .locked-preview { position: absolute; inset: 0; padding: 18px 14px; filter: blur(4.5px); opacity: .38; user-select: none; pointer-events: none; }
+  .skel-line { height: 11px; border-radius: 6px; background: #94A3B8; margin-bottom: 10px; }
   .skel-line.w70 { width: 70%; } .skel-line.w85 { width: 85%; } .skel-line.w50 { width: 50%; }
   .paywall-cta {
     position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; padding: 10px; background: linear-gradient(180deg, rgba(255,255,255,0.55), rgba(255,255,255,0.94) 45%);
-    border-radius: 12px;
+    text-align: center; padding: 16px 12px; background: linear-gradient(180deg, rgba(255,255,255,0.62), rgba(255,255,255,0.95) 42%);
   }
-  .paywall-cta h4 { margin: 2px 0 4px; font-size: 15px; }
-  .paywall-cta p { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-muted); max-width: 330px; }
-  .cta-row { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; max-width: 330px; }
-  .cta-row .btn { margin-top: 0; padding: 12px; font-size: 14px; }
+  .lock-badge { font-size: 14px; font-weight: 800; margin-bottom: 4px; }
+  .paywall-cta p { margin: 0 0 12px; font-size: 12.5px; color: var(--ink-muted); max-width: 360px; line-height: 1.5; }
+  .cta-row { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; max-width: 420px; }
+  .cta-row .btn { margin-top: 0; padding: 12px 10px; font-size: 13.5px; }
   @media (min-width: 520px) { .cta-row { grid-template-columns: 1fr 1fr; } }
 
   .section-title { font-size: 13px; font-weight: 800; color: var(--ink-muted); letter-spacing: .2px; margin: 16px 0 8px; text-transform: none; }
@@ -316,11 +315,12 @@
         <div class="skel-line w70"></div>
         <div class="skel-line w85"></div>
         <div class="skel-line w50"></div>
+        <div class="skel-line w85"></div>
         <div class="skel-line w70"></div>
+        <div class="skel-line w50"></div>
       </div>
       <div class="paywall-cta">
-        <div style="font-size:22px;">🔒</div>
-        <h4>정밀 리포트는 잠겨 있어요</h4>
+        <div class="lock-badge">🔒 정밀 리포트 잠김</div>
         <p>세부 조항별 분석 · 수정 권고안 · 링크/QR 판독 · 다음 단계 지침이 포함됩니다.</p>
         <div class="cta-row">
           <button type="button" class="btn btn-pay" data-plan="single">3,900원 · 이 리포트 열기</button>
