@@ -365,7 +365,24 @@ def run_analysis(mode: str, text: str, image_b64: str):
         return None, (f"AI 서버 연결 실패: {exc}", 502)
 
     if r.status_code != 200:
-        return None, (f"AI 분석 실패({r.status_code}): {r.text[:300]}", 502)
+        try:
+            err = r.json().get("error") or {}
+        except ValueError:
+            err = {}
+        code = str(err.get("code") or "")
+        etype = str(err.get("type") or "")
+        detail = str(err.get("message") or "")
+        if code in ("credit_balance_exhausted", "insufficient_quota") or etype == "insufficient_quota":
+            return None, ("AI 판독량이 일시적으로 소진되었습니다. 잠시 뒤 다시 시도해 주세요.", 503)
+        if r.status_code == 401:
+            return None, ("AI 서비스 키 인증에 실패했습니다. 관리자에게 알려 주세요.", 503)
+        if r.status_code == 429:
+            return None, ("요청이 몰려 잠시 지연되고 있습니다. 30초 뒤 다시 시도해 주세요.", 503)
+        if r.status_code == 400 and ("image" in detail.lower() or "base64" in detail.lower()):
+            return None, ("이미지를 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.", 400)
+        if r.status_code >= 500:
+            return None, ("AI 서버가 잠시 응답하지 않습니다. 잠시 뒤 다시 시도해 주세요.", 502)
+        return None, ("AI 분석에 실패했습니다. 입력 내용을 확인하고 다시 시도해 주세요.", 502)
     try:
         raw = r.json()["choices"][0]["message"]["content"]
         result = parse_model_json(raw)
