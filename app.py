@@ -586,6 +586,25 @@ def serve_index():
     return send_from_directory("public", "index.html")
 
 
+# ---------------------------------------------------------------- SEO 파일
+# static_folder="public"의 기본 URL은 /public 이라, 검색엔진이 찾는 루트 경로(/robots.txt,
+# /sitemap.xml)는 명시적 라우트로 내려 준다.
+def _seo_file(filename: str, mimetype: str):
+    resp = make_response(send_from_directory("public", filename, mimetype=mimetype))
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+@app.get("/robots.txt")
+def robots_txt():
+    return _seo_file("robots.txt", "text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    return _seo_file("sitemap.xml", "application/xml")
+
+
 @app.route("/", methods=["GET", "POST"])
 def index():
     # skip_cstpage=y 로 결제를 마치면 페이앱이 returnurl(?payapp_order=...)로 POST를 보낸다.

@@ -517,6 +517,49 @@ class SafeCheckTestCase(unittest.TestCase):
     def test_health(self):
         self.assertTrue(self.client.get("/api/health").get_json()["ok"])
 
+    # ------------------------------------------------------------ SEO / 소셜 공유
+    def test_robots_txt_is_served_at_root(self):
+        r = self.client.get("/robots.txt")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("text/plain", r.headers.get("Content-Type", ""))
+        body = r.get_data(as_text=True)
+        self.assertIn("User-agent: *", body)
+        self.assertIn("Allow: /", body)
+        self.assertIn("Sitemap: https://safecheck-web.onrender.com/sitemap.xml", body)
+
+    def test_sitemap_xml_is_served_at_root(self):
+        r = self.client.get("/sitemap.xml")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("xml", r.headers.get("Content-Type", ""))
+        body = r.get_data(as_text=True)
+        self.assertIn("<loc>https://safecheck-web.onrender.com/</loc>", body)
+        self.assertIn("<lastmod>2026-12-15</lastmod>", body)
+        self.assertIn("<changefreq>weekly</changefreq>", body)
+        self.assertIn("<priority>1.0</priority>", body)
+
+    def test_page_has_seo_and_open_graph_meta(self):
+        html = self.client.get("/").get_data(as_text=True)
+        for token in [
+            "<title>세이프체크 | 스미싱 문자·바가지 견적서·계약서 10초 AI 위험 판독기</title>",
+            'name="description"',
+            'name="keywords"',
+            "스미싱 판독",
+            "문자 사기 확인",
+            "인테리어 견적서 비교",
+            "컴퓨터 견적 검토",
+            "계약서 독소조항 확인",
+            'rel="canonical" href="https://safecheck-web.onrender.com/"',
+            '<meta name="google-site-verification" content="F5X0AvHoT5Ef74x4bdu0hHwWoTiP8x0EqnTl-UNkbmA" />',
+            'property="og:type" content="website"',
+            'property="og:title" content="세이프체크 | 스미싱 문자·바가지 견적서·계약서 10초 AI 위험 판독기"',
+            'property="og:description"',
+            'property="og:url" content="https://safecheck-web.onrender.com">',
+            'property="og:site_name" content="세이프체크"',
+        ]:
+            self.assertIn(token, html)
+        head = html.split("</head>")[0]
+        self.assertIn('property="og:url"', head)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
