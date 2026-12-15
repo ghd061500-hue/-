@@ -43,7 +43,7 @@
 ## 페이앱 결제 흐름
 
 1. 프론트에서 이용권 선택 + 휴대폰 번호 입력 → `POST /api/payapp/request`
-2. 서버가 주문번호(`order_id`)를 만들고 SQLite(`/tmp/safecheck_payapp.db`)에 `pending`으로 저장한 뒤
+2. 서버가 주문번호(`order_id`)를 만들고 주문 DB에 `pending`으로 저장한 뒤
    `cmd=payrequest`로 결제창 URL(`payurl`)을 받아 돌려준다. 브라우저는 그 URL로 이동한다.
 3. 결제가 끝나면 페이앱이 `feedbackurl`(`POST /api/payapp/feedback`)로 승인 결과를 보낸다.
    서버는 `userid`·`linkkey`·`linkval`, `hash`(sha256(userid+responsedate+requestkey)), 결제금액을 검증하고
@@ -79,7 +79,8 @@
 - 무료 맛보기(preview)에서는 잠금 해제되는 세부 근거를 신고서에 넣지 않고 요약·의심 대상만 담는다(정밀 리포트는 근거·조치안까지 포함).
 
 ### 2. 자체 사기 제보 누적 DB
-- SQLite 테이블 `scam_reports`(대상별 누적 건수)와 `scam_report_events`(제보 1건 = 1행, 중복 방지·집계용).
+- 테이블 `scam_reports`(대상별 누적 건수)와 `scam_report_events`(제보 1건 = 1행, 중복 방지·집계용).
+  SQLite와 PostgreSQL에서 같은 테이블 정의를 쓴다(`scam_reports.id`는 SQLite=INTEGER AUTOINCREMENT, PG=IDENTITY).
   - `scam_reports`: `target_key`(정규화 키), `target_type`, `target_value`, `host`, `mode`, `report_count`,
     `reporter_count`, `first_reported_at`, `last_reported_at` — `UNIQUE(target_key, mode)`.
 - 정규화: 전화번호는 숫자만(`010-1234-5678` = `01012345678`, `+82 10 …` 동일), 도메인은 소문자 호스트에서 `www.` 제거,
@@ -92,8 +93,19 @@
   일치하면 `community_reports`를 내려준다. 화면은 결과 상단에
   **“⚠️ 세이프체크 이용자 N명이 사기·스미싱으로 제보한 번호/링크입니다”** 경고 배지를 보여 준다.
 - 결과 화면의 **‘제보하기’** 버튼이 추출된 대상만 `POST /api/report-scam`으로 보낸다.
-- ⚠️ 영속성: 기본 DB는 `/tmp`라 Render 무료 플랜에서 재시작·재배포 시 제보가 사라진다.
-  Render Disk를 `/var/data`에 붙이면(유료) `db_path()`가 자동으로 그곳을 쓴다(`SAFECHECK_DB`로도 지정 가능).
+- 영속성: `DATABASE_URL`(Neon PostgreSQL)이 설정돼 있으면 주문·제보가 영구 저장되고, 없으면 `/tmp` 파일이라
+  Render 재시작·재배포 시 사라진다. DB가 없을 때만 Render Disk(`/var/data`)·`SAFECHECK_DB`가 쓰인다.
+
+## 저장소 (SQLite / PostgreSQL 듀얼 백엔드)
+
+- `db.py`가 두 백엔드를 같이 쓴다. `DATABASE_URL`이 있으면 PostgreSQL(Neon), 없으면 SQLite 파일이다.
+- 앱 코드는 sqlite3 스타일(`?` 플레이스홀더, `conn.execute(sql, params)`, `row["col"]`) 그대로 두고,
+  `db.py`가 PG로 넘길 때 `?`→`%s`, `INTEGER PRIMARY KEY AUTOINCREMENT`→`IDENTITY`, `PRAGMA`→`information_schema`를 바꿔 준다.
+- 연결은 요청마다 짧게 열고 닫는다(Neon 유휴 연결 차단 대응). 첫 문장에서 연결이 끊겼으면 한 번만 다시 붙고,
+  이미 성공한 문장이 있는 트랜잭션이면 재시도하지 않고 오류를 그대로 올린다(중복 쓰기 방지).
+- PG에서 `ON CONFLICT … DO UPDATE`의 값 참조는 테이블 이름을 붙여야 모호성 오류(42702)가 나지 않는다 —
+  SQLite는 접두사를 해석하지 못하므로 문장을 백엔드별로 만든다(`scam_reports._upsert_report_sql`).
+- `/api/health`의 `db` 값(`sqlite`|`postgres`)으로 지금 어느 백엔드로 돌고 있는지 바로 확인할 수 있다.
 
 ## PDF 판독
 
@@ -116,7 +128,8 @@
 | `PAYAPP_REQUESTKEY` | 결제 시 | 페이앱 결제 KEY (요청·웹노티 해시) |
 | `PASS_SIGNING_SECRET` | 권장 | 이용권 서명 키. 없으면 `TOSS_SECRET_KEY` → `APP_SECRET` → `SESSION_SECRET` → 내장 기본값 순으로 대체 |
 | `PUBLIC_BASE_URL` | 선택 | `feedbackurl`·`returnurl`에 쓸 외부 주소(기본: 요청 호스트) |
-| `SAFECHECK_DB` | 선택 | 주문·제보 DB 경로(기본: `/var/data`가 있으면 그곳, 아니면 `/tmp/safecheck_payapp.db`) |
+| `SAFECHECK_DB` | 선택 | SQLite로 돌릴 때 주문·제보 DB 경로(기본: `/var/data`가 있으면 그곳, 아니면 `/tmp/safecheck_payapp.db`) |
+| `DATABASE_URL` | 선택 | 있으면 이 PostgreSQL(Neon)에 저장한다. 없으면 SQLite 파일로 동작(로컬·테스트) |
 | `SAFECHECK_DATA_DIR` | 선택 | 영속 디스크 마운트 경로를 직접 지정할 때(예: Render Disk) |
 | `COOKIE_SECURE` | 선택 | `1`이면 쿠키 Secure 강제(로컬 http 테스트용으로 끔) |
 

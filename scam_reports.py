@@ -13,9 +13,10 @@
 
 import hashlib
 import re
-import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
+
+import db
 
 KST = timezone(timedelta(hours=9))
 
@@ -446,6 +447,7 @@ CREATE INDEX IF NOT EXISTS idx_scam_events_ip ON scam_report_events(ip_hash, cre
 """
 
 _LOCK = threading.Lock()
+_SCHEMA_LOCK = threading.Lock()
 _READY = set()
 
 DEDUPE_WINDOW_HOURS = 24
@@ -465,12 +467,25 @@ class ReportError(Exception):
 
 
 def _connect(path: str):
-    conn = sqlite3.connect(path, timeout=10)
-    conn.row_factory = sqlite3.Row
-    if path not in _READY:
-        conn.executescript(_SCHEMA)
-        conn.commit()
-        _READY.add(path)
+    """SQLite(파일) 또는 PostgreSQL(Neon) 연결. `path`는 SQLite일 때만 쓴다."""
+    conn = db.connect(path)
+    key = db.backend_key(path)
+    if key not in _READY:
+        with _SCHEMA_LOCK:
+            if key not in _READY:
+                try:
+                    conn.executescript(_SCHEMA)
+                    conn.commit()
+                except Exception:
+                    # 여러 워커가 동시에 처음 붙으면 테이블 생성이 겹질 수 있다.
+                    try:
+                        conn.rollback()
+                        if not db.table_columns(conn, "scam_reports"):
+                            raise
+                        conn.commit()
+                    except Exception:
+                        raise
+                _READY.add(key)
     return conn
 
 
@@ -480,6 +495,26 @@ def _now() -> datetime:
 
 def _iso(moment: datetime) -> str:
     return moment.isoformat(timespec="seconds")
+
+
+def _upsert_report_sql() -> str:
+    """제보 1건 누적 SQL. 집계 행이 없으면 만들고, 있으면 카운트를 올린다.
+
+    PostgreSQL은 ON CONFLICT DO UPDATE 안에서 대상 테이블과 `excluded`가 함께 보여
+    비한정 열 참조(`report_count`)가 모호하다(42702) → 값 쪽은 테이블 이름을 붙인다.
+    다만 SET 대상 열에는 접두사를 붙일 수 없다("SET target columns cannot be qualified").
+    SQLite는 반대로 테이블 접두사가 붙은 참조를 해석하지 못하므로 백엔드별로 문장을 나눠 만든다.
+    """
+    ref = "scam_reports." if db.is_postgres() else ""
+    return (
+        "INSERT INTO scam_reports (target_key, target_type, target_value, host, mode,"
+        " report_count, reporter_count, first_reported_at, last_reported_at)"
+        " VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)"
+        " ON CONFLICT(target_key, mode) DO UPDATE SET"
+        f"   report_count = {ref}report_count + 1,"
+        f"   reporter_count = {ref}reporter_count + excluded.reporter_count,"
+        f"   last_reported_at = excluded.last_reported_at"
+    )
 
 
 def submit_reports(path: str, targets, mode: str = "", reporter_hash: str = "",
@@ -573,13 +608,7 @@ def submit_reports(path: str, targets, mode: str = "", reporter_hash: str = "",
                     (key, host, mode_key, reporter_hash, ip_hash, now_iso),
                 )
                 conn.execute(
-                    "INSERT INTO scam_reports (target_key, target_type, target_value, host, mode,"
-                    " report_count, reporter_count, first_reported_at, last_reported_at)"
-                    " VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)"
-                    " ON CONFLICT(target_key, mode) DO UPDATE SET"
-                    "   report_count = report_count + 1,"
-                    "   reporter_count = reporter_count + excluded.reporter_count,"
-                    "   last_reported_at = excluded.last_reported_at",
+                    _upsert_report_sql(),
                     (
                         key,
                         target["type"],

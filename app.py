@@ -5,13 +5,15 @@
 - 유료 열람: 1회 정밀 리포트 — 첫 구매 특가 1,000원, 이후 1,900원 / 6,900원 30일 무제한 패스
   (첫 구매 여부는 서명 쿠키 sc_used_welcome + 주문 DB의 동일 번호 결제 이력으로 서버가 판정한다)
 - 결제: 페이앱(PayApp) REST API v2 — payrequest로 결제창을 만들고, feedbackurl 웹노티로
-  승인 결과를 받아 SQLite 주문 기록에 반영한다. 결제창 복귀 후에는 status API로 이용권을 발급한다.
+  승인 결과를 주문 기록에 반영한다. 결제창 복귀 후에는 status API로 이용권을 발급한다.
+- 저장소: `DATABASE_URL`이 있으면 PostgreSQL(Neon) 영구 DB, 없으면 SQLite 파일. 두 백엔드를
+  같은 코드로 쓰도록 `db.py`가 문법·드라이버 차이를 흡수한다(앱 코드는 sqlite3 스타일 그대로).
 - 패스는 HMAC 서명 토큰(쿠키 + X-Pass-Token)으로 발급되어 Render가 재시작해도 유지된다.
 - 입력은 사진(base64)뿐 아니라 PDF 파일도 받는다. PDF는 텍스트를 추출하고 앞 몇 페이지를
   그림으로 렌더링해 Vision 모델에 함께 넘긴다(스캔 PDF·표·등기부등본 레이아웃 대응).
 - 신고 도우미: 판독 결과를 경찰청·KISA·금감원 양식에 붙여넣을 신고서 초안으로 만들고
   공식 사이트 바로가기를 함께 준다(scam_reports.build_report_guide).
-- 사기 제보 DB: 추출된 의심 번호·도메인·계좌를 SQLite(scam_reports 테이블)에 누적해, 판독할 때
+- 사기 제보 DB: 추출된 의심 번호·도메인·계좌를 제보 테이블(scam_reports)에 누적해, 판독할 때
   제보 이력이 있으면 response의 community_reports로 경고 배지를 내려 준다. 원문은 저장하지 않는다.
 """
 
@@ -23,7 +25,6 @@ import json
 import os
 import re
 import secrets
-import sqlite3
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -32,6 +33,7 @@ from urllib.parse import parse_qs, quote
 import requests
 from flask import Flask, jsonify, make_response, redirect, request, send_from_directory
 
+import db
 import scam_reports
 
 try:  # PyMuPDF 1.24+ 모듈명은 pymupdf, 예전 이름은 fitz 다.
@@ -429,8 +431,9 @@ def take_pending(scan_id):
     return value
 
 
-# ---------------------------------------------------------------- 페이앱 주문 저장(SQLite)
-# Render 무료 인스턴스는 디스크가 휘발성이라 /tmp에 둔다. 이용권 자체는 서명 토큰이라
+# ---------------------------------------------------------------- 페이앱 주문 저장(SQLite/PostgreSQL)
+# `DATABASE_URL`(Neon PostgreSQL)이 있으면 영구 DB를 쓰고, 없으면 파일(SQLite)에 둔다.
+# Render 무료 인스턴스는 디스크가 휘발성이라 파일 백엔드는 /tmp에 둔다. 이용권 자체는 서명 토큰이라
 # DB가 사라져도 이미 발급된 패스는 유지되고, 사라지는 것은 아직 처리되지 않은 주문 기록뿐이다.
 DEFAULT_DB_PATH = "/tmp/safecheck_payapp.db"
 _SCHEMA_SQL = """
@@ -453,6 +456,7 @@ CREATE TABLE IF NOT EXISTS payapp_orders (
 )
 """
 _DB_LOCK = threading.Lock()
+_SCHEMA_LOCK = threading.Lock()
 _DB_READY: set = set()
 
 
@@ -469,19 +473,36 @@ def db_path() -> str:
     return DEFAULT_DB_PATH
 
 
+def _ensure_schema(conn, key: str) -> None:
+    """테이블·인덱스·마이그레이션을 한 번만 준비한다(SQLite·PostgreSQL 공통)."""
+    if key in _DB_READY:
+        return
+    with _SCHEMA_LOCK:
+        if key in _DB_READY:
+            return
+        try:
+            conn.executescript(_SCHEMA_SQL)
+            conn.execute("CREATE INDEX IF NOT EXISTS idx_payapp_orders_mul_no ON payapp_orders(mul_no)")
+            # 가격 개편 전에 만들어진 DB에는 welcome 열이 없다 → 첫 구매 특가 기록을 남기려면 열을 더해 준다.
+            if "welcome" not in db.table_columns(conn, "payapp_orders"):
+                conn.execute("ALTER TABLE payapp_orders ADD COLUMN welcome INTEGER NOT NULL DEFAULT 0")
+            conn.commit()
+        except Exception:
+            # 여러 워커가 동시에 처음 붙으면 CREATE TABLE이 겹질 수 있다. 이미 만들어졌는지 확인하고 넘어간다.
+            try:
+                conn.rollback()
+                if "welcome" not in db.table_columns(conn, "payapp_orders"):
+                    raise
+                conn.commit()
+            except Exception:
+                raise
+        _DB_READY.add(key)
+
+
 def _connect():
     path = db_path()
-    conn = sqlite3.connect(path, timeout=10)
-    conn.row_factory = sqlite3.Row
-    if path not in _DB_READY:
-        conn.execute(_SCHEMA_SQL)
-        conn.execute("CREATE INDEX IF NOT EXISTS idx_payapp_orders_mul_no ON payapp_orders(mul_no)")
-        # 가격 개편 전에 만들어진 DB에는 welcome 열이 없다 → 첫 구매 특가 기록을 남기려면 열을 더해 준다.
-        columns = {row["name"] for row in conn.execute("PRAGMA table_info(payapp_orders)")}
-        if "welcome" not in columns:
-            conn.execute("ALTER TABLE payapp_orders ADD COLUMN welcome INTEGER NOT NULL DEFAULT 0")
-        conn.commit()
-        _DB_READY.add(path)
+    conn = db.connect(path)
+    _ensure_schema(conn, db.backend_key(path))
     return conn
 
 
@@ -1030,7 +1051,12 @@ def payment_fail():
 
 @app.get("/api/health")
 def health():
-    return jsonify(ok=True, service="safecheck", time=int(time.time()))
+    # db: 지금 이 인스턴스가 쓰는 저장소(sqlite=로컬 파일, postgres=Neon 영구 DB). 비밀값은 담지 않는다.
+    body = {"ok": True, "service": "safecheck", "db": db.backend_name(), "time": int(time.time())}
+    if request.args.get("db") == "1":
+        # ?db=1 일 때만 실제 연결을 확인한다(헬스체크 빈도에 DB 연결을 쓰지 않도록).
+        body["dbOk"] = db.ping()
+    return jsonify(**body)
 
 
 @app.errorhandler(413)
