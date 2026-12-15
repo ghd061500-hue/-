@@ -1896,7 +1896,7 @@
 
   function showPdfChip() {
     $('pdfName').textContent = state.pdfName || 'PDF 문서';
-    $('pdfMeta').textContent = 'PDF · ' + humanSize(state.pdfSize) + ' · 글자 추출 + 앞 페이지 이미지 판독';
+    $('pdfMeta').textContent = 'PDF · ' + humanSize(state.pdfSize) + ' · 글자+이미지 판독';
     $('pdfChip').classList.add('show');
   }
 
