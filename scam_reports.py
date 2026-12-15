@@ -235,6 +235,8 @@ _BANK_WORDS = (
 _ACCOUNT_RE = re.compile(r"(?:" + _BANK_WORDS + r")[^\d\n]{0,20}(\d[\d\-\s]{7,22}\d)")
 
 # 판독 결과에 흔히 섞이는 안전한 도메인 — 제보 대상에서 뺀다.
+# 특히 AI가 "공식 도메인은 X입니다"라고 비교 설명할 때 그 정품 도메인이 제보 대상으로
+# 잘못 올라가지 않도록, 프롬프트에서 언급하는 주요 기관·브랜드 도메인을 함께 둔다.
 SAFE_DOMAINS = (
     "police.go.kr",
     "kisa.or.kr",
@@ -249,7 +251,71 @@ SAFE_DOMAINS = (
     "gmail.com",
     "naver.com",
     "google.com",
+    # 한국 기관·브랜드
+    "ecrm.police.go.kr",
+    "spam.kisa.or.kr",
+    "nts.go.kr",
+    "nhis.or.kr",
+    "nps.or.kr",
+    "daum.net",
+    "kakao.com",
+    "toss.im",
+    "karrotmarket.com",
+    "bunjang.co.kr",
+    "npay.naver.com",
+    # 미국·영국·호주 기관
+    "irs.gov",
+    "ssa.gov",
+    "usps.com",
+    "usps.gov",
+    "ups.com",
+    "fedex.com",
+    "dhl.com",
+    "ftc.gov",
+    "ic3.gov",
+    "identitytheft.gov",
+    "usa.gov",
+    "consumerfinance.gov",
+    "uscis.gov",
+    # 일본 기관·브랜드
+    "npa.go.jp",
+    "caa.go.jp",
+    "kokusen.go.jp",
+    "nta.go.jp",
+    "mhlw.go.jp",
+    "soumu.go.jp",
+    "kuronekoyamato.co.jp",
+    "sagawa-exp.co.jp",
+    "japanpost.jp",
+    "mercari.com",
+    "rakuten.co.jp",
+    "amazon.co.jp",
+    "ntt.com",
+    # 글로벌 마켓·결제·플랫폼
+    "amazon.com",
+    "apple.com",
+    "paypal.com",
+    "ebay.com",
+    "etsy.com",
+    "offerup.com",
+    "craigslist.org",
+    "facebook.com",
+    "instagram.com",
+    "discord.com",
+    "telegram.org",
+    "chase.com",
+    "bankofamerica.com",
+    "wellsfargo.com",
+    "citibank.com",
+    "venmo.com",
+    "cash.app",
+    "zellepay.com",
+    "microsoft.com",
+    "docusign.com",
 )
+
+# .gov(미국)·.go.jp(일본)·.mil 처럼 정부 최상위 도메인은 접미사로 통째로 안전 처리한다.
+SAFE_TLDS = (".gov", ".go.jp", ".lg.jp", ".mil", ".gov.uk", ".gov.au", ".gc.ca")
 
 # 확장자처럼 보이는 토큰은 도메인으로 잡지 않는다.
 _FILE_TLDS = {
@@ -335,6 +401,9 @@ def is_safe_host(host: str) -> bool:
         return True
     for safe in SAFE_DOMAINS:
         if host == safe or host.endswith("." + safe):
+            return True
+    for tld in SAFE_TLDS:
+        if host == tld.lstrip(".") or host.endswith(tld):
             return True
     return False
 

@@ -186,6 +186,36 @@ class ReportGuideLanguageTests(unittest.TestCase):
         self.assertEqual(guide["links"][0]["short"], "警察庁")
 
 
+class SuspectExtractionLanguageTests(unittest.TestCase):
+    def test_official_domains_mentioned_by_the_model_are_not_reported(self):
+        result = {
+            "level": "danger",
+            "score": 88,
+            "summary": "偽の再配達SMSです。正規は kuronekoyamato.co.jp ですが、本文は別ドメインです。",
+            "reasons": ["公式は sagawa-exp.co.jp / japanpost.jp / nta.go.jp", "リンクは kuroneko-redelivery.xyz"],
+            "action": "リンクを開かない",
+            "details": {"items": [], "next_steps": []},
+        }
+        suspects = scam_reports.extract_suspects("", result)
+        values = " ".join(str(s.get("value") or s.get("masked")) for s in suspects)
+        self.assertIn("xyz", values)
+        for official in ("kuronekoyamato.co.jp", "sagawa-exp.co.jp", "japanpost.jp", "nta.go.jp"):
+            self.assertNotIn(official, values)
+
+    def test_us_official_domain_is_not_reported(self):
+        result = {
+            "level": "warn",
+            "score": 60,
+            "summary": "Check the notice on irs.gov instead",
+            "reasons": ["The link goes to irs-refund.top"],
+            "details": {"items": [], "next_steps": []},
+        }
+        suspects = scam_reports.extract_suspects("", result)
+        values = " ".join(str(s.get("value") or s.get("masked")) for s in suspects)
+        self.assertIn("irs-refund.top", values)
+        self.assertNotIn("irs.gov", values)
+
+
 class GlobalCheckoutTests(SafeCheckHelpers, unittest.TestCase):
     def test_config_exposes_global_pricing_and_checkout_state(self):
         data = self.client.get("/api/config?lang=en").get_json()
