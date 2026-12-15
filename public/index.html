@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B1220">
 <title>세이프체크 | 스미싱 문자·바가지 견적서·계약서 10초 AI 위험 판독기</title>
 <meta name="description" content="스미싱 문자, 바가지 인테리어·컴퓨터 견적서, 계약서 독소조항을 사진이나 PDF 파일로 10초 안에 확인하세요. AI가 위험 신호와 근거를 짚어 주고, 첫 1회는 무료로 위험도와 요약을 보여 드립니다.">
 <meta name="keywords" content="스미싱 판독, 문자 사기 확인, 인테리어 견적서 비교, 컴퓨터 견적 검토, 계약서 독소조항 확인, PDF 견적서 판독, 계약서 PDF 검토">
@@ -20,445 +21,1542 @@
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="세이프체크 | 스미싱·바가지 견적서·계약서 10초 AI 위험 판독기">
 <meta name="twitter:description" content="스미싱 문자·바가지 견적서·계약서 독소조항, 사진 한 장으로 10초 안에 확인. 첫 1회 무료.">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
+  /* ============================================================
+     세이프체크 디자인 시스템 — 100% 자체 제작 (외부 이미지 0)
+     ============================================================ */
   :root {
-    --bg: #F3F5F9;
+    --ink: #0B1220;
+    --ink-2: #1E293B;
+    --body: #3E4C61;
+    --muted: #6B7A90;
+    --line: #E5EBF3;
+    --line-2: #D9E2EE;
+    --paper: #F6F8FB;
     --surface: #FFFFFF;
-    --surface-sub: #EEF2F7;
-    --ink: #0F172A;
-    --ink-muted: #526075;
-    --line: #DCE3EE;
+    --sub: #F1F5F9;
+
+    --accent: #0FB5A4;
+    --accent-2: #3FE0CC;
+    --accent-ink: #0A7A70;
+    --accent-soft: #E9F8F5;
+
+    --danger: #DE4339;
+    --danger-soft: #FDECEA;
+    --warn: #C0760A;
+    --warn-soft: #FFF3E0;
+    --safe: #0E9D6E;
+    --safe-soft: #E6F7F0;
+
     --navy: #0F172A;
-    --blue: #2563EB;
-    --blue-soft: #DBEAFE;
-    --red: #DC2626;
-    --red-soft: #FEE2E2;
-    --amber: #D97706;
-    --amber-soft: #FEF3C7;
-    --green: #16A34A;
-    --green-soft: #DCFCE7;
+    --navy-2: #16233B;
+
+    --r-xl: 24px;
+    --r-lg: 20px;
+    --r-md: 16px;
+    --r-sm: 12px;
+
+    --sh-1: 0 1px 2px rgba(15, 23, 42, .05), 0 2px 6px -2px rgba(15, 23, 42, .07);
+    --sh-2: 0 12px 28px -18px rgba(15, 23, 42, .30), 0 2px 8px -4px rgba(15, 23, 42, .08);
+    --sh-3: 0 30px 60px -30px rgba(15, 23, 42, .42);
+
+    --ease: cubic-bezier(.22, 1, .36, 1);
   }
-  * { box-sizing: border-box; }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
   body {
     margin: 0;
-    background: var(--bg);
+    background: var(--paper);
     color: var(--ink);
-    font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif;
-    line-height: 1.5;
-    -webkit-text-size-adjust: 100%;
-  }
-  .wrap { max-width: 780px; margin: 0 auto; padding: 20px 16px 48px; }
-  .header {
-    background: var(--navy);
-    color: #FFF;
-    border-radius: 16px;
-    padding: 22px 20px;
-    margin-bottom: 16px;
-  }
-  .header-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-  .tag {
-    display: inline-block;
-    font-size: 11px;
-    font-weight: 800;
-    background: rgba(37, 99, 235, 0.3);
-    color: #93C5FD;
-    padding: 4px 10px;
-    border-radius: 999px;
-  }
-  .pass-chip {
-    font-size: 11.5px;
-    font-weight: 700;
-    padding: 5px 10px;
-    border-radius: 999px;
-    background: rgba(255,255,255,0.12);
-    color: #E2E8F0;
-    border: 1px solid rgba(255,255,255,0.18);
-    white-space: nowrap;
-  }
-  .pass-chip.on { background: rgba(22,163,74,0.24); color: #86EFAC; border-color: rgba(134,239,172,0.4); }
-  .pass-chip.used { background: rgba(217,119,6,0.22); color: #FDE68A; border-color: rgba(253,230,138,0.4); }
-  .header h1 { margin: 10px 0 6px; font-size: 24px; letter-spacing: -0.4px; }
-  .header p { margin: 0; font-size: 14px; opacity: 0.85; }
-
-  .card {
-    background: var(--surface);
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    padding: 18px;
-    margin-bottom: 14px;
-  }
-  .tabs {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
-    background: var(--surface-sub);
-    padding: 4px;
-    border-radius: 12px;
-    margin-bottom: 14px;
-  }
-  .tab {
-    border: none;
-    background: transparent;
-    color: var(--ink-muted);
-    font-weight: 700;
-    font-size: 13px;
-    padding: 10px 6px;
-    border-radius: 9px;
-    cursor: pointer;
-    font-family: inherit;
-  }
-  .tab.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
-
-  .upload-box {
-    display: block;
-    border: 1.5px dashed var(--blue);
-    background: var(--surface-sub);
-    border-radius: 12px;
-    padding: 16px;
-    text-align: center;
-    cursor: pointer;
-    margin-bottom: 12px;
-  }
-  .upload-box input { display: none; }
-  .preview-img { max-width: 100%; max-height: 220px; border-radius: 8px; margin-top: 10px; display: none; }
-  .pdf-chip {
-    display: none; align-items: center; gap: 10px; margin: 10px auto 0; max-width: 430px;
-    background: #FFF; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; text-align: left;
-  }
-  .pdf-chip.show { display: flex; }
-  .pdf-ico { font-size: 22px; line-height: 1; flex: 0 0 auto; }
-  .pdf-info { min-width: 0; flex: 1; }
-  .pdf-info strong { display: block; font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pdf-info em { display: block; font-style: normal; font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
-  .pdf-clear {
-    flex: 0 0 auto; border: none; background: var(--surface-sub); color: var(--ink-muted);
-    width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 13px; line-height: 1; font-family: inherit;
-  }
-
-  textarea {
-    width: 100%;
-    border: 1.5px solid var(--line);
-    border-radius: 10px;
-    padding: 12px;
-    font-family: inherit;
-    font-size: 14px;
-    resize: vertical;
-  }
-  textarea:focus { outline: 2px solid var(--blue-soft); border-color: var(--blue); }
-  .btn {
-    width: 100%;
-    margin-top: 10px;
-    border: none;
-    border-radius: 11px;
-    padding: 14px;
+    font-family: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', system-ui, sans-serif;
     font-size: 15px;
-    font-weight: 800;
-    cursor: pointer;
-    background: var(--blue);
-    color: #FFF;
-    font-family: inherit;
-    transition: transform .06s ease, opacity .15s ease;
+    line-height: 1.55;
+    letter-spacing: -.012em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
   }
-  .btn:active { transform: scale(0.99); }
-  .btn:disabled { opacity: .6; cursor: progress; }
-  .btn-pay { background: #0F172A; }
-  .btn-alt { background: #FFFFFF; color: #0F172A; border: 1.5px solid #0F172A; }
-  .hint { font-size: 12px; color: var(--ink-muted); margin: 8px 0 0; text-align: center; }
 
-  .result-box { display: none; border-radius: 14px; padding: 18px; margin-bottom: 14px; border: 1.5px solid var(--line); background: var(--surface); }
-  .result-box.show { display: block; }
-  .result-box.danger { border-color: var(--red); background: linear-gradient(180deg, #FFF 0%, var(--red-soft) 100%); }
-  .result-box.warn { border-color: var(--amber); background: linear-gradient(180deg, #FFF 0%, var(--amber-soft) 100%); }
-  .result-box.safe { border-color: var(--green); background: linear-gradient(180deg, #FFF 0%, var(--green-soft) 100%); }
-
-  .verdict { display: flex; gap: 14px; align-items: center; }
-  .score-ring {
-    --ring: #D97706;
-    flex: 0 0 auto;
-    width: 84px; height: 84px;
-    border-radius: 50%;
-    background: conic-gradient(var(--ring) 0deg, var(--ring) var(--deg, 0deg), #E5E7EB var(--deg, 0deg));
-    display: grid; place-items: center;
-    position: relative;
-  }
-  .score-ring::after {
-    content: ''; position: absolute; inset: 8px; border-radius: 50%; background: var(--surface);
-  }
-  .score-ring span { position: relative; z-index: 1; font-size: 24px; font-weight: 800; line-height: 1; }
-  .score-ring small { position: relative; z-index: 1; font-size: 11px; color: var(--ink-muted); display: block; text-align: center; }
-  .level-pill {
-    display: inline-block; font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px;
-    background: var(--amber-soft); color: var(--amber); margin-bottom: 6px;
-  }
-  .level-pill.danger { background: var(--red-soft); color: var(--red); }
-  .level-pill.safe { background: var(--green-soft); color: var(--green); }
-  .summary { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.55; }
-
-  .teaser { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-muted); }
-
-  .paywall-block { position: relative; margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 0; min-height: 236px; border-radius: 12px; overflow: hidden; }
-  .locked-preview { position: absolute; inset: 0; padding: 18px 14px; filter: blur(4.5px); opacity: .38; user-select: none; pointer-events: none; }
-  .skel-line { height: 11px; border-radius: 6px; background: #94A3B8; margin-bottom: 10px; }
-  .skel-line.w70 { width: 70%; } .skel-line.w85 { width: 85%; } .skel-line.w50 { width: 50%; }
-  .paywall-cta {
-    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    text-align: center; padding: 16px 12px; background: linear-gradient(180deg, rgba(255,255,255,0.62), rgba(255,255,255,0.95) 42%);
-  }
-  .lock-badge { font-size: 14px; font-weight: 800; margin-bottom: 4px; }
-  .paywall-cta p { margin: 0 0 12px; font-size: 12.5px; color: var(--ink-muted); max-width: 360px; line-height: 1.5; }
-  .cta-row { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; max-width: 420px; }
-  .cta-row .btn { margin-top: 0; padding: 12px 10px; font-size: 13.5px; }
-  @media (min-width: 520px) { .cta-row { grid-template-columns: 1fr 1fr; } }
-
-  .section-title { font-size: 13px; font-weight: 800; color: var(--ink-muted); letter-spacing: .2px; margin: 16px 0 8px; text-transform: none; }
-  .reason-list { margin: 0; padding-left: 18px; font-size: 14px; }
-  .reason-list li { margin-bottom: 6px; }
-  .action-box { background: var(--navy); color: #FFF; border-radius: 11px; padding: 13px 14px; font-size: 14px; font-weight: 700; }
-  .item-card { border: 1px solid var(--line); border-radius: 11px; padding: 12px 13px; margin-bottom: 9px; background: #FFF; }
-  .item-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
-  .item-head strong { font-size: 14px; }
-  .sev { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
-  .sev.high { background: var(--red-soft); color: var(--red); }
-  .sev.medium { background: var(--amber-soft); color: var(--amber); }
-  .sev.low { background: var(--green-soft); color: var(--green); }
-  .item-detail { margin: 0; font-size: 13.5px; color: #334155; }
-  .item-fix { margin: 7px 0 0; font-size: 13px; background: var(--blue-soft); border-radius: 8px; padding: 8px 10px; color: #1E3A8A; }
-  .steps { margin: 0; padding-left: 18px; font-size: 13.5px; }
-  .steps li { margin-bottom: 5px; }
-  .disclaimer { margin: 14px 0 0; font-size: 11.5px; color: var(--ink-muted); border-top: 1px solid var(--line); padding-top: 10px; }
-  .report-meta { margin: 10px 0 0; font-size: 11.5px; color: var(--ink-muted); display: flex; gap: 10px; flex-wrap: wrap; }
-
-  .notice {
-    display: none; border-radius: 11px; padding: 11px 13px; font-size: 13px; margin-bottom: 12px;
-    background: var(--amber-soft); color: #92400E; border: 1px solid #FCD34D;
-  }
-  .notice.show { display: block; }
-  .notice.error { background: var(--red-soft); color: #991B1B; border-color: #FCA5A5; }
-  .notice.ok { background: var(--green-soft); color: #166534; border-color: #86EFAC; }
-
-  .pricing-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
-  @media (min-width: 640px) { .pricing-grid { grid-template-columns: 1fr 1fr; } }
-  .plan { border: 1.5px solid var(--line); border-radius: 12px; padding: 16px; position: relative; }
-  .plan.featured { border-color: var(--blue); box-shadow: 0 4px 14px rgba(37,99,235,0.1); }
-  .badge-best { position: absolute; top: -10px; right: 12px; font-size: 10.5px; font-weight: 800; background: var(--blue); color: #FFF; padding: 3px 8px; border-radius: 999px; }
-  .plan h3 { margin: 0 0 4px; font-size: 16px; }
-  .plan .price { font-size: 22px; font-weight: 800; margin: 6px 0; color: var(--blue); }
-  .plan .price small { font-size: 12px; font-weight: 600; color: var(--ink-muted); }
-  .plan p { margin: 0 0 12px; font-size: 13px; color: var(--ink-muted); }
-  .plan ul { margin: 0 0 12px; padding-left: 16px; font-size: 12.5px; color: #334155; }
-  .plan ul li { margin-bottom: 4px; }
-  .pg-status { font-size: 12px; margin-top: 10px; color: var(--ink-muted); text-align: center; }
-  .pg-status.pending { color: #92400E; background: var(--amber-soft); border-radius: 8px; padding: 8px 10px; }
-
-  footer {
-    margin-top: 28px;
-    padding-top: 18px;
-    border-top: 1px solid var(--line);
-    font-size: 12px;
-    color: var(--ink-muted);
-    line-height: 1.7;
-  }
-  footer a { color: var(--ink); text-decoration: underline; cursor: pointer; }
-  .modal-bg {
-    display: none;
+  body::before {
+    content: '';
     position: fixed;
     inset: 0;
-    background: rgba(0,0,0,0.55);
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(720px 380px at 12% -6%, rgba(15, 181, 164, .10), transparent 62%),
+      radial-gradient(680px 420px at 96% 4%, rgba(30, 58, 110, .10), transparent 60%);
+  }
+
+  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+  svg.ico { width: 1em; height: 1em; flex: 0 0 auto; display: block; }
+
+  /* ---------------------------------------------------------- 앱 바 */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: rgba(246, 248, 251, .80);
+    -webkit-backdrop-filter: saturate(180%) blur(16px);
+    backdrop-filter: saturate(180%) blur(16px);
+    border-bottom: 1px solid rgba(15, 23, 42, .055);
+  }
+  .topbar-in {
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 9px 16px;
+    padding-top: calc(9px + env(safe-area-inset-top));
+    display: flex;
     align-items: center;
-    justify-content: center;
-    padding: 16px;
-    z-index: 50;
+    justify-content: space-between;
+    gap: 12px;
   }
-  .modal-bg.open { display: flex; }
-  .modal {
+  .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; color: var(--ink); min-width: 0; }
+  .brand-mark {
+    width: 34px; height: 34px;
+    flex: 0 0 auto;
+    border-radius: 11px;
+    display: grid; place-items: center;
+    color: #7BEDDD;
+    background: linear-gradient(150deg, #17253D 0%, #0B1322 100%);
+    box-shadow: 0 6px 14px -8px rgba(11, 19, 34, .9), inset 0 1px 0 rgba(255, 255, 255, .12);
+  }
+  .brand-mark svg { width: 19px; height: 19px; }
+  .brand-txt { display: flex; flex-direction: column; line-height: 1.12; min-width: 0; }
+  .brand-txt strong { font-size: 15.5px; font-weight: 800; letter-spacing: -.03em; }
+  .brand-txt em {
+    font-style: normal; font-size: 9.5px; font-weight: 700;
+    letter-spacing: .13em; color: var(--muted); text-transform: uppercase;
+  }
+
+  .pass-chip {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; gap: 6px;
+    max-width: 56vw;
+    border: 1px solid var(--line-2);
+    background: #fff;
+    color: var(--body);
+    font: inherit; font-size: 11.5px; font-weight: 700;
+    padding: 7px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis;
+    box-shadow: var(--sh-1);
+    transition: transform .12s var(--ease), border-color .2s, background .2s;
+  }
+  .pass-chip:active { transform: scale(.97); }
+  .pass-chip::before {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--muted); flex: 0 0 auto;
+  }
+  .pass-chip.on { border-color: #B7E8DE; background: var(--accent-soft); color: #0A5F57; }
+  .pass-chip.on::before { background: var(--accent); box-shadow: 0 0 0 3px rgba(15, 181, 164, .16); }
+  .pass-chip.used { border-color: #F4DCB4; background: var(--warn-soft); color: #8A5406; }
+  .pass-chip.used::before { background: var(--warn); }
+
+  /* ---------------------------------------------------------- 레이아웃 */
+  .app-main {
+    position: relative;
+    z-index: 1;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 16px 16px 40px;
+    padding-bottom: calc(40px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* ---------------------------------------------------------- 히어로 */
+  .hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--r-xl);
+    padding: 26px 20px 22px;
+    color: #E8F0F8;
+    background:
+      radial-gradient(120% 96% at 4% -10%, #1D3557 0%, #12203A 46%, #0A1322 100%);
+    box-shadow: var(--sh-3);
+    isolation: isolate;
+  }
+  .hero::after {
+    content: '';
+    position: absolute; inset: 0; z-index: -1;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px);
+    background-size: 30px 30px;
+    -webkit-mask-image: radial-gradient(84% 68% at 16% 0%, #000 0%, transparent 78%);
+    mask-image: radial-gradient(84% 68% at 16% 0%, #000 0%, transparent 78%);
+  }
+  .hero-tag {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 800; letter-spacing: .01em;
+    color: #8CF0E1;
+    background: rgba(63, 224, 204, .13);
+    border: 1px solid rgba(63, 224, 204, .28);
+    padding: 5px 10px;
+    border-radius: 999px;
+  }
+  .hero-tag svg { width: 13px; height: 13px; }
+  .hero h1 {
+    margin: 14px 0 8px;
+    font-size: clamp(23px, 6.1vw, 31px);
+    line-height: 1.3;
+    font-weight: 800;
+    letter-spacing: -.045em;
+    color: #F7FAFE;
+  }
+  .hero h1 .hl { color: #5CE9D6; text-shadow: 0 0 26px rgba(63, 224, 204, .38); }
+  .hero p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.62;
+    color: rgba(222, 234, 246, .74);
+    max-width: 34ch;
+  }
+  .hero-chips {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-top: 16px;
+  }
+  .hero-chips span {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11.5px; font-weight: 600;
+    color: rgba(226, 238, 249, .88);
+    background: rgba(255, 255, 255, .07);
+    border: 1px solid rgba(255, 255, 255, .1);
+    padding: 6px 10px;
+    border-radius: 999px;
+  }
+  .hero-chips svg { width: 13px; height: 13px; color: #7BEDDD; }
+
+  /* ---------------------------------------------------------- 알림 */
+  .notice {
+    display: none;
+    align-items: flex-start; gap: 9px;
+    border-radius: var(--r-md);
+    padding: 12px 14px;
+    font-size: 12.8px;
+    line-height: 1.55;
+    background: var(--warn-soft);
+    border: 1px solid #F2DCB7;
+    color: #84520A;
+  }
+  .notice.show { display: flex; }
+  .notice.error { background: var(--danger-soft); border-color: #F6CDCA; color: #9B2B23; }
+  .notice.ok { background: var(--safe-soft); border-color: #BDEBDA; color: #0A6B4C; }
+  .notice > svg { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 2px; opacity: .9; }
+  .notice strong { font-weight: 800; }
+  .notice a { color: inherit; font-weight: 800; }
+
+  /* ---------------------------------------------------------- 패널 */
+  .panel {
     background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    padding: 16px;
+    box-shadow: var(--sh-2);
+  }
+
+  /* ---------------------------------------------------------- 탭 */
+  .segmented {
+    position: relative;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 4px;
+    background: var(--sub);
     border-radius: 14px;
-    max-width: 560px;
+    margin-bottom: 16px;
+  }
+  .seg-thumb {
+    position: absolute;
+    top: 4px; left: 4px;
+    height: calc(100% - 8px);
+    width: calc((100% - 8px) / 3);
+    border-radius: 11px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .06), 0 6px 12px -8px rgba(15, 23, 42, .34);
+    transition: transform .38s var(--ease);
+    will-change: transform;
+  }
+  .tab {
+    position: relative;
+    z-index: 1;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    border: 0; background: transparent;
+    font: inherit; font-size: 12.5px; font-weight: 700;
+    color: var(--muted);
+    padding: 10px 4px;
+    border-radius: 11px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: color .24s ease, transform .18s var(--ease);
+  }
+  .tab svg { width: 15px; height: 15px; opacity: .85; transition: opacity .2s; }
+  .tab.active { color: var(--ink); }
+  .tab.active svg { opacity: 1; color: var(--accent-ink); }
+  .tab:active { transform: scale(.97); }
+
+  .mode-note {
+    margin: -6px 0 12px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+
+  /* ---------------------------------------------------------- 업로드 */
+  .drop {
+    position: relative;
+    display: block;
+    border-radius: var(--r-md);
+    border: 1.5px dashed var(--line-2);
+    background: linear-gradient(180deg, #FCFDFF 0%, #F4F8FC 100%);
+    padding: 20px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color .2s ease, background .2s ease, transform .14s var(--ease);
+  }
+  .drop:hover { border-color: #A6DDD5; background: #F7FCFB; }
+  .drop.drag { border-color: var(--accent); background: var(--accent-soft); transform: scale(.994); }
+  .drop.has-file { padding: 14px; background: #fff; border-style: solid; border-color: var(--line); }
+  .drop.has-file .drop-ico,
+  .drop.has-file .drop-sub { display: none; }
+  .drop.has-file strong { font-size: 11.5px; font-weight: 700; color: var(--muted); letter-spacing: 0; }
+  .drop input { display: none; }
+  .drop-ico {
+    width: 46px; height: 46px;
+    margin: 0 auto 10px;
+    border-radius: 14px;
+    display: grid; place-items: center;
+    background: #fff;
+    border: 1px solid var(--line);
+    color: var(--accent-ink);
+    box-shadow: var(--sh-1);
+    transition: transform .24s var(--ease);
+  }
+  .drop:hover .drop-ico { transform: translateY(-1px); }
+  .drop-ico svg { width: 22px; height: 22px; }
+  .drop strong { display: block; font-size: 14px; font-weight: 800; color: var(--ink); letter-spacing: -.02em; }
+  .drop .drop-sub { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+  .preview-img {
+    display: none;
+    max-width: 100%;
+    max-height: 230px;
+    margin: 12px auto 0;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line);
+    box-shadow: var(--sh-1);
+    object-fit: contain;
+  }
+
+  .pdf-chip {
+    display: none;
+    align-items: center; gap: 10px;
+    margin: 12px auto 0;
+    max-width: 440px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    padding: 10px 12px;
+    text-align: left;
+    box-shadow: var(--sh-1);
+  }
+  .pdf-chip.show { display: flex; }
+  .pdf-ico {
+    flex: 0 0 auto;
+    width: 34px; height: 34px;
+    border-radius: 10px;
+    display: grid; place-items: center;
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+  .pdf-ico svg { width: 17px; height: 17px; }
+  .pdf-info { min-width: 0; flex: 1; }
+  .pdf-info strong {
+    display: block; font-size: 12.8px; color: var(--ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .pdf-info em { display: block; font-style: normal; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .pdf-clear {
+    flex: 0 0 auto;
+    border: 0; background: var(--sub); color: var(--muted);
+    width: 26px; height: 26px; border-radius: 50%;
+    display: grid; place-items: center;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .pdf-clear:hover { background: #E7EDF4; color: var(--ink-2); }
+  .pdf-clear svg { width: 12px; height: 12px; }
+
+  /* ---------------------------------------------------------- 입력 */
+  .field { margin-top: 14px; }
+  .field-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 7px;
+  }
+  .field-head label { font-size: 12.5px; font-weight: 800; color: var(--ink-2); }
+  .field-head .opt {
+    font-size: 10.5px; font-weight: 700; color: var(--muted);
+    background: var(--sub); border-radius: 999px; padding: 2px 7px;
+  }
+  textarea {
+    display: block;
     width: 100%;
-    max-height: 80vh;
-    overflow-y: auto;
+    min-height: 84px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-sm);
+    background: #FCFDFF;
+    padding: 12px 13px;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--ink);
+    resize: vertical;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+  }
+  textarea::placeholder { color: #9AA8BA; }
+  textarea:focus {
+    outline: none;
+    background: #fff;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(15, 181, 164, .13);
+  }
+
+  /* ---------------------------------------------------------- 버튼 */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%;
+    border: 0;
+    border-radius: 14px;
+    padding: 14px 16px;
+    font: inherit;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform .12s var(--ease), box-shadow .2s ease, opacity .2s ease, background .2s ease;
+  }
+  .btn svg { width: 17px; height: 17px; }
+  .btn:active:not(:disabled) { transform: scale(.985); }
+  .btn:disabled { opacity: .62; cursor: progress; }
+  .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .btn-primary {
+    color: #fff;
+    background: linear-gradient(180deg, #1B2B47 0%, #0C1526 100%);
+    box-shadow: 0 14px 26px -16px rgba(11, 19, 34, .95), inset 0 1px 0 rgba(255, 255, 255, .13);
+  }
+  .btn-accent {
+    color: #04231F;
+    background: linear-gradient(180deg, #46E3CF 0%, #10BBA8 100%);
+    box-shadow: 0 14px 28px -16px rgba(15, 181, 164, .95), inset 0 1px 0 rgba(255, 255, 255, .4);
+  }
+  .btn-ghost {
+    color: var(--ink-2);
+    background: #fff;
+    border: 1.5px solid var(--line-2);
+    box-shadow: var(--sh-1);
+  }
+  .btn-quiet {
+    color: var(--body);
+    background: var(--sub);
+    font-weight: 700;
+    font-size: 13.5px;
+  }
+  .btn-scan { margin-top: 16px; }
+  .hint {
+    margin: 10px 0 0;
+    font-size: 11.5px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.55;
+  }
+
+  /* ---------------------------------------------------------- 결과 */
+  .result { display: none; }
+  .result.show { display: block; animation: rise .52s var(--ease) both; }
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+  .result-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 18px 18px 20px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    box-shadow: var(--sh-2);
+    overflow: hidden;
+  }
+  .result-head::before {
+    content: '';
+    position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+    background: var(--lvl-color, var(--accent));
+  }
+  .result-head::after {
+    content: '';
+    position: absolute; right: -60px; top: -70px;
+    width: 190px; height: 190px; border-radius: 50%;
+    background: var(--lvl-glow, rgba(15, 181, 164, .12));
+    pointer-events: none;
+  }
+  .result.danger { --lvl-color: var(--danger); --lvl-glow: rgba(222, 67, 57, .10); }
+  .result.warn { --lvl-color: var(--warn); --lvl-glow: rgba(192, 118, 10, .12); }
+  .result.safe { --lvl-color: var(--safe); --lvl-glow: rgba(14, 157, 110, .11); }
+
+  .gauge { position: relative; width: 106px; height: 106px; flex: 0 0 auto; }
+  .gauge svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .gauge-track { fill: none; stroke: #EDF2F8; stroke-width: 9; }
+  .gauge-fill {
+    fill: none;
+    stroke: var(--lvl-color, var(--accent));
+    stroke-width: 9;
+    stroke-linecap: round;
+    stroke-dasharray: 326.73;
+    stroke-dashoffset: 326.73;
+    transition: stroke-dashoffset 1.2s var(--ease), stroke .4s ease;
+  }
+  .gauge-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    line-height: 1;
+  }
+  .gauge-center span {
+    font-size: 29px; font-weight: 800; letter-spacing: -.05em;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .gauge-center small { margin-top: 4px; font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+
+  .verdict-copy { min-width: 0; position: relative; z-index: 1; }
+  .level-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 12px; font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--warn-soft);
+    color: var(--warn);
+    margin-bottom: 7px;
+  }
+  .level-pill svg { width: 13px; height: 13px; }
+  .level-pill.danger { background: var(--danger-soft); color: var(--danger); }
+  .level-pill.safe { background: var(--safe-soft); color: var(--safe); }
+  .level-pill.neutral { background: var(--sub); color: var(--muted); }
+  .summary {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 650;
+    line-height: 1.55;
+    color: var(--ink-2);
+    letter-spacing: -.02em;
+    word-break: keep-all;
+  }
+  .teaser {
+    display: none;
+    margin: 12px 0 0;
+    padding-top: 11px;
+    border-top: 1px dashed var(--line);
+    font-size: 12.3px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .teaser.show { display: block; }
+
+  /* ---------------------------------------------------------- 잠금(페이월) */
+  .paywall {
+    position: relative;
+    margin-top: 14px;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--line);
+    overflow: hidden;
+    min-height: 320px;
+    background: #fff;
+  }
+  .paywall-preview {
+    position: absolute; inset: 0;
+    padding: 20px 18px;
+    filter: blur(5px) saturate(.85);
+    opacity: .45;
+    user-select: none;
+    pointer-events: none;
+  }
+  .skel { height: 9px; border-radius: 5px; background: #A9B8CA; margin-bottom: 10px; }
+  .skel.w90 { width: 90%; } .skel.w70 { width: 70%; }
+  .skel.w80 { width: 80%; } .skel.w55 { width: 55%; }
+  .skel.w40 { width: 40%; }
+  .skel.gap { margin-bottom: 20px; }
+  .paywall-veil {
+    position: relative;
+    min-height: 320px;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 26px 18px 20px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .58) 0%, rgba(248, 250, 252, .90) 40%, rgba(248, 250, 252, .975) 100%);
+    -webkit-backdrop-filter: blur(11px) saturate(140%);
+    backdrop-filter: blur(11px) saturate(140%);
+  }
+  .lock-orb {
+    position: relative;
+    width: 52px; height: 52px;
+    border-radius: 17px;
+    display: grid; place-items: center;
+    color: #8DF2E4;
+    background: linear-gradient(160deg, #1B2C48 0%, #0B1424 100%);
+    box-shadow: 0 16px 30px -18px rgba(11, 20, 36, .95), inset 0 1px 0 rgba(255, 255, 255, .14);
+    margin-bottom: 12px;
+  }
+  .lock-orb::after {
+    content: '';
+    position: absolute; inset: -6px;
+    border-radius: 23px;
+    border: 1px solid rgba(15, 181, 164, .22);
+    animation: orb 2.8s ease-in-out infinite;
+  }
+  @keyframes orb { 0%, 100% { transform: scale(1); opacity: .8; } 50% { transform: scale(1.05); opacity: .35; } }
+  .lock-orb svg { width: 22px; height: 22px; }
+  .paywall h3 { margin: 0 0 6px; font-size: 16.5px; font-weight: 800; letter-spacing: -.03em; }
+  .paywall > .paywall-veil > p {
+    margin: 0 0 14px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--muted);
+    max-width: 32ch;
+    word-break: keep-all;
+  }
+  .paywall-list {
+    list-style: none;
+    margin: 0 0 16px;
+    padding: 0;
+    display: flex; flex-direction: column; gap: 6px;
+    width: 100%; max-width: 400px;
+    text-align: left;
+  }
+  .paywall-list li {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12.3px; font-weight: 600; color: var(--body);
+    background: rgba(255, 255, 255, .8);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 7px 10px;
+  }
+  .paywall-list svg { width: 13px; height: 13px; color: var(--accent); }
+  .cta-row { display: grid; grid-template-columns: 1fr; gap: 8px; width: 100%; max-width: 420px; }
+  @media (min-width: 560px) { .cta-row { grid-template-columns: 1.15fr 1fr; } }
+  .cta-row .btn { font-size: 13.5px; padding: 13px 12px; }
+
+  /* ---------------------------------------------------------- 리포트 본문 */
+  .report { animation: rise .5s var(--ease) both; }
+  .sec { margin-top: 20px; }
+  .sec-head { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; }
+  .sec-head svg { width: 15px; height: 15px; color: var(--accent-ink); }
+  .sec-head h3 {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ink-2);
+    letter-spacing: .01em;
+  }
+  .sec-head .cnt {
+    font-size: 10.5px; font-weight: 800; color: var(--muted);
+    background: var(--sub); border-radius: 999px; padding: 2px 7px;
+  }
+
+  .reasons { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+  .reasons li {
+    position: relative;
+    padding: 10px 12px 10px 32px;
+    border-radius: var(--r-sm);
+    background: #FCFDFF;
+    border: 1px solid var(--line);
+    font-size: 13.3px;
+    line-height: 1.55;
+    color: var(--body);
+    word-break: keep-all;
+  }
+  .reasons li::before {
+    content: '';
+    position: absolute; left: 13px; top: 17px;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--lvl-color, var(--accent));
+    box-shadow: 0 0 0 3px var(--lvl-glow, rgba(15, 181, 164, .12));
+  }
+
+  .action {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 14px 15px;
+    border-radius: var(--r-md);
+    background: linear-gradient(180deg, #14213A 0%, #0B1424 100%);
+    color: #F2F7FC;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.55;
+    letter-spacing: -.02em;
+    box-shadow: 0 16px 30px -22px rgba(11, 20, 36, .95), inset 0 1px 0 rgba(255, 255, 255, .08);
+    word-break: keep-all;
+  }
+  .action .ico {
+    flex: 0 0 auto;
+    width: 26px; height: 26px; border-radius: 9px;
+    display: grid; place-items: center;
+    background: rgba(63, 224, 204, .16);
+    color: #63E8D7;
+    margin-top: 1px;
+  }
+  .action .ico svg { width: 14px; height: 14px; }
+
+  .item {
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: #fff;
+    box-shadow: var(--sh-1);
+    margin-bottom: 8px;
+  }
+  .item:last-child { margin-bottom: 0; }
+  .item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 5px; }
+  .item-top h4 {
+    margin: 0;
+    font-size: 13.8px;
+    font-weight: 800;
+    color: var(--ink);
+    letter-spacing: -.02em;
+    line-height: 1.45;
+  }
+  .sev {
+    flex: 0 0 auto;
+    font-size: 10px; font-weight: 800;
+    padding: 3px 8px; border-radius: 999px;
+    white-space: nowrap;
+  }
+  .sev.high { background: var(--danger-soft); color: var(--danger); }
+  .sev.medium { background: var(--warn-soft); color: var(--warn); }
+  .sev.low { background: var(--safe-soft); color: var(--safe); }
+  .item-detail { margin: 0; font-size: 13px; line-height: 1.62; color: var(--body); word-break: keep-all; }
+  .item-fix {
+    display: flex; align-items: flex-start; gap: 6px;
+    margin: 9px 0 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: #0A5F57;
+    font-size: 12.6px;
+    font-weight: 650;
+    line-height: 1.55;
+    word-break: keep-all;
+  }
+  .item-fix svg { width: 13px; height: 13px; margin-top: 2px; color: var(--accent); }
+
+  .steps { list-style: none; counter-reset: step; margin: 0; padding: 0; }
+  .steps li {
+    position: relative;
+    counter-increment: step;
+    padding-left: 30px;
+    margin-bottom: 9px;
+    font-size: 13.2px;
+    line-height: 1.6;
+    color: var(--body);
+    word-break: keep-all;
+  }
+  .steps li:last-child { margin-bottom: 0; }
+  .steps li::before {
+    content: counter(step);
+    position: absolute; left: 0; top: 1px;
+    width: 21px; height: 21px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #fff;
+    border: 1px solid var(--line-2);
+    color: var(--ink-2);
+    font-size: 10.5px; font-weight: 800;
+  }
+
+  .report-meta {
+    display: flex; flex-wrap: wrap; gap: 6px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  .report-meta span {
+    font-size: 10.8px; font-weight: 600; color: var(--muted);
+    background: var(--sub); border-radius: 999px; padding: 4px 9px;
+  }
+
+  .disclaimer {
+    margin: 14px 0 0;
+    padding-top: 11px;
+    border-top: 1px dashed var(--line);
+    font-size: 11px;
+    line-height: 1.62;
+    color: var(--muted);
+    word-break: keep-all;
+  }
+
+  /* ---------------------------------------------------------- 이용권 */
+  .pricing-head { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+  .pricing-head svg { width: 18px; height: 18px; color: var(--accent-ink); }
+  .pricing-head h2 { margin: 0; font-size: 16.5px; font-weight: 800; letter-spacing: -.03em; }
+  .pricing-desc { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); line-height: 1.55; }
+
+  .plans { display: grid; gap: 12px; }
+  @media (min-width: 600px) { .plans { grid-template-columns: 1fr 1fr; } }
+
+  .plan {
+    position: relative;
+    display: flex; flex-direction: column;
+    padding: 18px 16px 16px;
+    border-radius: var(--r-lg);
+    border: 1px solid var(--line);
+    background: #fff;
+    box-shadow: var(--sh-1);
+  }
+  .plan.featured {
+    border-color: #BCE9E1;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F6FDFB 100%);
+    box-shadow: 0 20px 40px -30px rgba(15, 157, 110, .6), var(--sh-1);
+  }
+  .plan-kind { font-size: 11px; font-weight: 800; color: var(--muted); letter-spacing: .04em; }
+  .plan h3 { margin: 5px 0 0; font-size: 14.5px; font-weight: 800; letter-spacing: -.02em; }
+  .plan-price { display: flex; align-items: baseline; gap: 4px; margin: 10px 0 14px; }
+  .plan-price strong { font-size: 25px; font-weight: 800; letter-spacing: -.045em; color: var(--ink); }
+  .plan-price span { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .plan ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+  .plan li { display: flex; gap: 7px; font-size: 12.4px; line-height: 1.5; color: var(--body); word-break: keep-all; }
+  .plan li svg { width: 13px; height: 13px; flex: 0 0 auto; margin-top: 2px; color: var(--accent); }
+  .plan .btn { margin-top: auto; font-size: 13.5px; padding: 12px 12px; }
+  .badge-best {
+    position: absolute; top: 14px; right: 14px;
+    font-size: 10px; font-weight: 800;
+    padding: 3px 8px; border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+    border: 1px solid #C6EDE7;
+  }
+  .pg-status {
+    margin-top: 12px;
+    font-size: 11.5px;
+    line-height: 1.55;
+    color: var(--muted);
+    text-align: center;
+  }
+  .pg-status.pending {
+    color: #84520A;
+    background: var(--warn-soft);
+    border: 1px solid #F2DCB7;
+    border-radius: 10px;
+    padding: 8px 10px;
+  }
+
+  /* ---------------------------------------------------------- 푸터 */
+  .site-footer {
+    margin-top: 8px;
+    padding: 18px 4px 4px;
+    border-top: 1px solid var(--line);
+    font-size: 11.2px;
+    line-height: 1.8;
+    color: var(--muted);
+  }
+  .site-footer strong { color: var(--body); font-weight: 700; }
+  .footer-links { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+  .footer-links a {
+    color: var(--ink-2);
+    font-weight: 700;
+    text-decoration: none;
+    border-bottom: 1px solid var(--line-2);
+    cursor: pointer;
+    transition: border-color .2s, color .2s;
+  }
+  .footer-links a:hover { color: var(--ink); border-color: var(--ink-2); }
+
+  /* ---------------------------------------------------------- 스캔 연출 */
+  .scan-layer {
+    position: fixed; inset: 0; z-index: 90;
+    display: flex; align-items: center; justify-content: center;
     padding: 20px;
+    background: rgba(7, 12, 24, .68);
+    -webkit-backdrop-filter: blur(11px) saturate(130%);
+    backdrop-filter: blur(11px) saturate(130%);
+    opacity: 0;
+    transition: opacity .3s ease;
   }
-  .modal h3 { margin: 0 0 10px; font-size: 17px; }
-  .modal p { font-size: 13px; white-space: pre-line; margin: 0; color: #334155; }
+  .scan-layer.on { opacity: 1; }
+  .scan-card {
+    position: relative;
+    width: 100%; max-width: 336px;
+    padding: 16px;
+    border-radius: 24px;
+    color: #DCE7F2;
+    background: linear-gradient(180deg, #101C30 0%, #080F1B 100%);
+    border: 1px solid rgba(120, 220, 210, .16);
+    box-shadow: 0 46px 90px -34px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .07);
+    transform: translateY(14px) scale(.972);
+    transition: transform .42s var(--ease);
+  }
+  .scan-layer.on .scan-card { transform: none; }
+  .scan-head {
+    display: flex; align-items: center; gap: 7px;
+    font-size: 11px; font-weight: 800; letter-spacing: .06em;
+    text-transform: uppercase;
+    color: #8FE8DB;
+    margin-bottom: 12px;
+  }
+  .scan-dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: #3FE0CC;
+    box-shadow: 0 0 0 0 rgba(63, 224, 204, .6);
+    animation: dot 1.6s ease-out infinite;
+  }
+  @keyframes dot {
+    0% { box-shadow: 0 0 0 0 rgba(63, 224, 204, .55); }
+    70% { box-shadow: 0 0 0 8px rgba(63, 224, 204, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(63, 224, 204, 0); }
+  }
 
-  .pay-modal h3 { margin-bottom: 6px; }
-  .pay-modal > p.lead { white-space: normal; color: var(--ink-muted); font-size: 12.5px; margin-bottom: 12px; }
-  .pay-plans { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 0 0 14px; }
-  @media (min-width: 520px) { .pay-plans { grid-template-columns: 1fr 1fr; } }
+  .doc {
+    position: relative;
+    height: 156px;
+    border-radius: 14px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #FBFDFF 0%, #E9F1F8 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .55), 0 16px 30px -22px rgba(0, 0, 0, .9);
+  }
+  .doc-lines { position: absolute; inset: 18px 16px; display: flex; flex-direction: column; gap: 9px; }
+  .doc-lines i { display: block; height: 6px; border-radius: 4px; background: #C3D2E2; }
+  .doc-lines i.t { width: 44%; height: 9px; background: #9DB0C6; }
+  .doc-lines i.a { width: 92%; }
+  .doc-lines i.b { width: 78%; }
+  .doc-lines i.c { width: 86%; }
+  .doc-lines i.d { width: 62%; }
+  .doc-lines i.hl { width: 52%; height: 9px; background: #F2C7C3; }
+  .doc-lines i.e { width: 88%; }
+  .doc-beam {
+    position: absolute; left: 0; right: 0;
+    top: -58px; height: 58px;
+    background: linear-gradient(180deg, rgba(63, 224, 204, 0) 0%, rgba(63, 224, 204, .26) 68%, rgba(140, 250, 236, .62) 94%, rgba(255, 255, 255, .95) 100%);
+    animation: sweep 2.2s cubic-bezier(.55, 0, .45, 1) infinite;
+    pointer-events: none;
+  }
+  @keyframes sweep { 0% { transform: translateY(0); } 100% { transform: translateY(214px); } }
+  .doc-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(63, 224, 204, .10) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(63, 224, 204, .10) 1px, transparent 1px);
+    background-size: 18px 18px;
+    pointer-events: none;
+  }
+  .doc .cnr {
+    position: absolute; width: 13px; height: 13px;
+    border: 2px solid rgba(18, 191, 172, .85);
+    border-radius: 3px;
+  }
+  .doc .cnr.tl { left: 7px; top: 7px; border-right: 0; border-bottom: 0; }
+  .doc .cnr.tr { right: 7px; top: 7px; border-left: 0; border-bottom: 0; }
+  .doc .cnr.bl { left: 7px; bottom: 7px; border-right: 0; border-top: 0; }
+  .doc .cnr.br { right: 7px; bottom: 7px; border-left: 0; border-top: 0; }
+
+  .scan-steps { display: flex; flex-direction: column; gap: 9px; margin: 15px 0 13px; }
+  .scan-step {
+    display: flex; align-items: center; gap: 9px;
+    font-size: 12.2px; font-weight: 600;
+    color: rgba(220, 231, 242, .40);
+    transition: color .3s ease;
+    word-break: keep-all;
+  }
+  .step-ico {
+    width: 18px; height: 18px; border-radius: 50%;
+    border: 1.5px solid rgba(220, 231, 242, .22);
+    display: grid; place-items: center;
+    flex: 0 0 auto;
+    transition: border-color .3s, background .3s, box-shadow .3s;
+  }
+  .scan-step.active { color: #EDF6FF; }
+  .scan-step.active .step-ico {
+    border-color: #3FE0CC;
+    box-shadow: 0 0 0 4px rgba(63, 224, 204, .12);
+  }
+  .scan-step.active .step-ico::after {
+    content: ''; width: 6px; height: 6px; border-radius: 50%;
+    background: #3FE0CC;
+    animation: blynk 1.3s ease-in-out infinite;
+  }
+  @keyframes blynk { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+  .scan-step.done { color: rgba(220, 231, 242, .78); }
+  .scan-step.done .step-ico { background: #12BFAC; border-color: #12BFAC; }
+  .scan-step.done .step-ico::after {
+    content: '';
+    width: 8px; height: 4px;
+    border-left: 1.8px solid #04231F;
+    border-bottom: 1.8px solid #04231F;
+    transform: rotate(-45deg) translateY(-1px);
+  }
+
+  .scan-prog { display: flex; align-items: center; gap: 10px; }
+  .scan-prog .bar {
+    position: relative; flex: 1;
+    height: 5px; border-radius: 999px;
+    background: rgba(255, 255, 255, .10);
+    overflow: hidden;
+  }
+  .scan-prog .bar span {
+    display: block; height: 100%; width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #12BFAC, #6BEDDC);
+    box-shadow: 0 0 12px rgba(63, 224, 204, .55);
+    transition: width .4s linear;
+  }
+  .scan-pct {
+    font-size: 11px; font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #93E9DE;
+    min-width: 32px; text-align: right;
+  }
+  .scan-foot {
+    margin: 11px 0 0;
+    font-size: 10.8px;
+    line-height: 1.5;
+    color: rgba(200, 216, 232, .48);
+    text-align: center;
+  }
+
+  /* ---------------------------------------------------------- 시트 / 모달 */
+  .sheet-bg {
+    position: fixed; inset: 0; z-index: 80;
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    background: rgba(9, 15, 30, .52);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+  }
+  .sheet-bg.open { display: flex; }
+  .sheet {
+    overscroll-behavior: contain;
+    width: 100%; max-width: 480px;
+    max-height: 88vh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    background: var(--surface);
+    border-radius: 22px 22px 0 0;
+    padding: 8px 18px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: 0 -26px 60px -24px rgba(9, 15, 30, .6);
+    transform: translateY(22px);
+    opacity: 0;
+    transition: transform .36s var(--ease), opacity .26s ease;
+  }
+  .sheet-bg.open .sheet { transform: none; opacity: 1; }
+  @media (min-width: 640px) {
+    .sheet-bg { align-items: center; padding: 20px; }
+    .sheet { border-radius: 22px; max-height: 84vh; padding: 20px; }
+  }
+  .sheet-grab {
+    width: 38px; height: 4px; border-radius: 999px;
+    background: #DCE4EE; margin: 6px auto 12px;
+  }
+  @media (min-width: 640px) { .sheet-grab { display: none; } }
+  .sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+  .sheet-head h3 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -.035em; }
+  .sheet-close {
+    flex: 0 0 auto;
+    width: 30px; height: 30px; border-radius: 50%;
+    border: 0; background: var(--sub); color: var(--muted);
+    display: grid; place-items: center; cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .sheet-close:hover { background: #E7EDF4; color: var(--ink-2); }
+  .sheet-close svg { width: 13px; height: 13px; }
+  .sheet-lead { margin: 2px 0 14px; font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+
+  .pay-plans { display: grid; gap: 8px; margin-bottom: 14px; }
+  @media (min-width: 480px) { .pay-plans { grid-template-columns: 1fr 1fr; } }
   .pay-plan {
-    display: flex; gap: 9px; align-items: flex-start; border: 1.5px solid var(--line);
-    border-radius: 11px; padding: 12px; cursor: pointer; background: #FFF;
+    position: relative;
+    display: flex; align-items: flex-start; gap: 9px;
+    padding: 12px;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-sm);
+    background: #FCFDFF;
+    cursor: pointer;
+    transition: border-color .2s, background .2s, box-shadow .2s;
   }
-  .pay-plan.checked { border-color: var(--blue); background: #F5F9FF; }
-  .pay-plan input { margin: 3px 0 0; accent-color: var(--blue); flex: 0 0 auto; }
-  .pay-plan strong { display: block; font-size: 13.5px; }
-  .pay-plan em { display: block; font-style: normal; font-size: 12px; color: var(--ink-muted); margin-top: 2px; }
-  .pay-field { display: block; margin: 0 0 6px; }
-  .pay-field span { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 6px; color: #334155; }
-  .pay-field input {
-    width: 100%; border: 1.5px solid var(--line); border-radius: 10px; padding: 12px;
-    font-size: 15px; font-family: inherit; letter-spacing: .3px;
+  .pay-plan.checked {
+    border-color: var(--accent);
+    background: #F5FEFC;
+    box-shadow: 0 0 0 3px rgba(15, 181, 164, .12);
   }
-  .pay-field input:focus { outline: 2px solid var(--blue-soft); border-color: var(--blue); }
-  .pay-msg { font-size: 12.5px; margin: 8px 0 0; min-height: 17px; color: var(--red); white-space: normal; }
-  .pay-msg.ok { color: var(--green); }
-  .pay-refund-note {
-    font-size: 12px; line-height: 1.45; color: #92400E; background: var(--amber-soft);
-    border: 1px solid #FCD34D; border-radius: 8px; padding: 9px 11px; margin: 10px 0 0; text-align: left;
+  .pay-plan input {
+    margin: 3px 0 0;
+    accent-color: var(--accent);
+    flex: 0 0 auto;
+    width: 15px; height: 15px;
   }
+  .pay-plan strong { display: block; font-size: 13px; font-weight: 800; color: var(--ink); letter-spacing: -.02em; }
+  .pay-plan em { display: block; font-style: normal; font-size: 11.5px; color: var(--muted); margin-top: 3px; }
 
+  .pay-field { display: block; margin-bottom: 6px; }
+  .pay-field > span { display: block; font-size: 12px; font-weight: 800; color: var(--ink-2); margin-bottom: 6px; }
+  .pay-field input {
+    width: 100%;
+    border: 1.5px solid var(--line);
+    border-radius: var(--r-sm);
+    background: #FCFDFF;
+    padding: 13px 13px;
+    font: inherit;
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: .01em;
+    color: var(--ink);
+    transition: border-color .2s, box-shadow .2s, background .2s;
+  }
+  .pay-field input::placeholder { color: #9AA8BA; font-weight: 500; }
+  .pay-field input:focus {
+    outline: none;
+    background: #fff;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 4px rgba(15, 181, 164, .13);
+  }
+  .pay-methods {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    margin: 10px 0 0;
+  }
+  .pay-methods span {
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 10.8px; font-weight: 700; color: var(--muted);
+    background: var(--sub); border-radius: 999px; padding: 4px 8px;
+  }
+  .pay-methods svg { width: 11px; height: 11px; }
+  .pay-note { margin: 8px 0 0; font-size: 11px; color: var(--muted); line-height: 1.5; }
+  .pay-refund-note {
+    margin: 12px 0 0;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--warn-soft);
+    border: 1px solid #F2DCB7;
+    color: #84520A;
+    font-size: 11.5px;
+    line-height: 1.5;
+    word-break: keep-all;
+  }
+  .pay-msg {
+    margin: 10px 0 0;
+    min-height: 16px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--danger);
+    line-height: 1.5;
+  }
+  .pay-msg.ok { color: var(--safe); }
+  .sheet-actions { display: grid; gap: 8px; margin-top: 10px; }
+
+  .legal { margin: 0; font-size: 12.6px; line-height: 1.72; color: var(--body); white-space: pre-line; word-break: keep-all; }
+
+  /* ---------------------------------------------------------- 토스트 */
   .toast {
-    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
-    background: #0F172A; color: #FFF; font-size: 13px; font-weight: 600; padding: 12px 16px;
-    border-radius: 11px; max-width: 88vw; text-align: center; opacity: 0; pointer-events: none;
-    transition: opacity .2s ease, transform .2s ease; z-index: 60; line-height: 1.45;
+    position: fixed;
+    left: 50%;
+    bottom: calc(24px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(18px);
+    z-index: 95;
+    display: flex; align-items: center; gap: 8px;
+    max-width: 88vw;
+    padding: 12px 16px;
+    border-radius: 14px;
+    background: rgba(11, 18, 32, .96);
+    color: #fff;
+    font-size: 12.6px;
+    font-weight: 600;
+    line-height: 1.45;
+    text-align: center;
+    box-shadow: 0 20px 40px -22px rgba(0, 0, 0, .8);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .22s ease, transform .26s var(--ease);
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  .spinner { display: inline-block; width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.4); border-top-color: #FFF; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 6px; }
+  .toast svg { width: 15px; height: 15px; color: #6BEDDC; }
+
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+    flex: 0 0 auto;
+  }
   @keyframes spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 400px) {
+    .app-main { padding-left: 12px; padding-right: 12px; }
+    .panel { padding: 14px; }
+    .hero { padding: 22px 16px 18px; }
+    .result-head { gap: 12px; padding: 15px 14px 15px 17px; }
+    .gauge { width: 92px; height: 92px; }
+    .gauge-center span { font-size: 25px; }
+    .summary { font-size: 13.8px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .001ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .001ms !important;
+    }
+    .doc-beam { display: none; }
+  }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="header">
-    <div class="header-top">
-      <span class="tag">SAFECHECK AI · 실시간 위험 판독</span>
-      <span class="pass-chip" id="passChip">이용권 확인 중…</span>
-    </div>
-    <h1>세이프체크 · 10초 위험 판독기</h1>
-    <p>문자 캡처 · 견적서 · 계약서를 사진이나 PDF 파일로 올리면 AI가 스미싱·바가지·독소조항을 즉시 분석합니다.</p>
-  </header>
 
-  <div class="notice" id="globalNotice"></div>
+<!-- 인라인 SVG 아이콘 심볼 (외부 이미지 0개) -->
+<svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3.2l7.2 2.9v5.4c0 4.4-3 8.2-7.2 10-4.2-1.8-7.2-5.6-7.2-10V6.1L12 3.2z"/>
+    <path d="M9 12.1l2.2 2.2 4-4.4"/>
+  </symbol>
+  <symbol id="i-sms" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4.2 7.4A2.9 2.9 0 017.1 4.5h9.8a2.9 2.9 0 012.9 2.9v6.2a2.9 2.9 0 01-2.9 2.9H10.4l-4.1 3.3a.7.7 0 01-1.1-.6v-2.9a2.9 2.9 0 01-1-2.2z"/>
+    <path d="M8.6 8.6h6.8M8.6 11.9h4.2"/>
+  </symbol>
+  <symbol id="i-receipt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6.2 3.8h11.6v16.4l-1.9-1.2-1.9 1.2-1.9-1.2-1.9 1.2-1.9-1.2-1.9 1.2z"/>
+    <path d="M9.2 8.1h5.6M9.2 11.4h5.6M9.2 14.7h3.2"/>
+  </symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13.6 3.6H7.3a2.6 2.6 0 00-2.6 2.6v11.6a2.6 2.6 0 002.6 2.6h9.4a2.6 2.6 0 002.6-2.6V9.2z"/>
+    <path d="M13.4 3.7v5.4h5.7"/>
+    <path d="M8.6 13.1h6.8M8.6 16.4h4.4"/>
+  </symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="5.2" y="10.4" width="13.6" height="9.4" rx="2.6"/>
+    <path d="M8.4 10.4V8a3.6 3.6 0 017.2 0v2.4"/>
+    <circle cx="12" cy="15.1" r="1.15" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M11.4 3.4l1.5 4.3 4.3 1.5-4.3 1.5-1.5 4.3-1.5-4.3L5.6 9.2l4.3-1.5z"/>
+    <path d="M17.9 14.6l.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8z"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M5 12.7l4.5 4.5L19.2 6.7"/>
+  </symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.4"/>
+    <path d="M8.3 12.2l2.5 2.5 4.9-5.2"/>
+  </symbol>
+  <symbol id="i-shield-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3.2l7.2 2.9v5.4c0 4.4-3 8.2-7.2 10-4.2-1.8-7.2-5.6-7.2-10V6.1L12 3.2z"/>
+    <path d="M12 8.4v4.1"/>
+    <circle cx="12" cy="15.4" r=".95" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 3.2l7.2 2.9v5.4c0 4.4-3 8.2-7.2 10-4.2-1.8-7.2-5.6-7.2-10V6.1L12 3.2z"/>
+  </symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 4.4l8.3 14.3H3.7z"/>
+    <path d="M12 9.4v4.3"/>
+    <circle cx="12" cy="16.3" r=".95" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M13.4 2.9L5.8 13.6h4.9l-1.3 7.5 7.6-10.8h-4.9z"/>
+  </symbol>
+  <symbol id="i-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 6l12 12M18 6L6 18"/>
+  </symbol>
+  <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="3" y="5.8" width="18" height="12.4" rx="2.6"/>
+    <path d="M3 10.1h18"/>
+    <path d="M6.6 14.6h2.8"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="8.4"/>
+    <path d="M12 11.2v5"/>
+    <circle cx="12" cy="8.4" r=".95" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3.6 8.2V6.4A2.8 2.8 0 016.4 3.6h1.8M14.8 3.6h1.8a2.8 2.8 0 012.8 2.8v1.8M19.4 15.8v1.8a2.8 2.8 0 01-2.8 2.8h-1.8M8.2 20.4H6.4a2.8 2.8 0 01-2.8-2.8v-1.8"/>
+    <path d="M3.6 12h16.8"/>
+  </symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M12 16.4V4.6M7.4 9.2L12 4.6l4.6 4.6"/>
+    <path d="M4.4 15.2v2.4a2.6 2.6 0 002.6 2.6h10a2.6 2.6 0 002.6-2.6v-2.4"/>
+  </symbol>
+</svg>
 
-  <div class="tabs">
-    <button type="button" class="tab active" data-mode="smishing">📩 스미싱 판독</button>
-    <button type="button" class="tab" data-mode="quote">🧾 견적서 검증</button>
-    <button type="button" class="tab" data-mode="contract">📄 계약서 체크</button>
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="/" aria-label="세이프체크 홈">
+      <span class="brand-mark"><svg aria-hidden="true"><use href="#i-mark"/></svg></span>
+      <span class="brand-txt">
+        <strong>세이프체크</strong>
+        <em>Safe Check</em>
+      </span>
+    </a>
+    <button type="button" class="pass-chip" id="passChip" aria-label="이용권 상태">이용권 확인 중…</button>
   </div>
+</header>
 
-  <section class="card">
-    <label class="upload-box" for="photoInput" id="uploadBox">
+<main class="app-main">
+
+  <section class="hero" aria-labelledby="heroTitle">
+    <span class="hero-tag"><svg aria-hidden="true"><use href="#i-spark"/></svg>AI 위험 판독</span>
+    <h1 id="heroTitle">문자·견적서·계약서<br><span class="hl">10초</span> 만에 위험 신호 확인</h1>
+    <p>사진 한 장이나 PDF로 올리면 AI가 위험 신호와 근거를 짚어 드립니다.</p>
+    <div class="hero-chips">
+      <span><svg aria-hidden="true"><use href="#i-shield"/></svg>스미싱·바가지·독소조항</span>
+      <span><svg aria-hidden="true"><use href="#i-lock"/></svg>파일은 판독 후 보관하지 않음</span>
+      <span><svg aria-hidden="true"><use href="#i-bolt"/></svg>첫 1회 무료</span>
+    </div>
+  </section>
+
+  <div class="notice" id="globalNotice" role="status" aria-live="polite"></div>
+
+  <section class="panel" aria-label="판독기">
+    <div class="segmented" role="tablist" aria-label="판독 종류">
+      <span class="seg-thumb" id="segThumb" aria-hidden="true"></span>
+      <button type="button" class="tab active" role="tab" aria-selected="true" data-mode="smishing">
+        <svg aria-hidden="true"><use href="#i-sms"/></svg>스미싱
+      </button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-mode="quote">
+        <svg aria-hidden="true"><use href="#i-receipt"/></svg>견적서
+      </button>
+      <button type="button" class="tab" role="tab" aria-selected="false" data-mode="contract">
+        <svg aria-hidden="true"><use href="#i-doc"/></svg>계약서
+      </button>
+    </div>
+    <p class="mode-note" id="modeNote">문자 캡처·링크를 올리면 사칭·송금 요구·악성 링크 신호를 짚어 드립니다.</p>
+
+    <label class="drop" for="photoInput" id="uploadBox">
       <input type="file" id="photoInput" accept="image/*,.pdf,application/pdf">
-      <strong style="color:var(--blue);">📸 사진 또는 PDF(견적서 · 계약서) 선택</strong>
-      <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">끌어다 놓아도 되고, 텍스트를 함께 넣으면 더 정확히 판독해요. PDF는 15MB · 10페이지까지.</div>
-      <img id="previewImg" class="preview-img" alt="미리보기">
-      <div class="pdf-chip" id="pdfChip">
-        <span class="pdf-ico" aria-hidden="true">📄</span>
+      <span class="drop-ico"><svg aria-hidden="true"><use href="#i-upload"/></svg></span>
+      <strong>사진 또는 PDF 올리기</strong>
+      <span class="drop-sub">끌어다 놓아도 되고, PDF는 15MB · 10페이지까지 판독해요.</span>
+      <img id="previewImg" class="preview-img" alt="선택한 사진 미리보기">
+      <span class="pdf-chip" id="pdfChip">
+        <span class="pdf-ico"><svg aria-hidden="true"><use href="#i-doc"/></svg></span>
         <span class="pdf-info"><strong id="pdfName">PDF 문서</strong><em id="pdfMeta">PDF 파일</em></span>
-        <button type="button" class="pdf-clear" id="pdfClear" aria-label="선택한 PDF 지우기">✕</button>
-      </div>
+        <button type="button" class="pdf-clear" id="pdfClear" aria-label="선택한 PDF 지우기">
+          <svg aria-hidden="true"><use href="#i-close"/></svg>
+        </button>
+      </span>
     </label>
 
-    <textarea id="textInput" rows="4" placeholder="추가로 확인할 문자 내용, 링크, 계약 문구가 있다면 붙여넣어 주세요."></textarea>
-    <button type="button" class="btn" id="analyzeBtn">🔍 AI 10초 정밀 판독하기</button>
+    <div class="field">
+      <div class="field-head">
+        <label for="textInput">텍스트로 붙여넣기</label>
+        <span class="opt">선택</span>
+      </div>
+      <textarea id="textInput" rows="3" placeholder="문자 내용, 링크, 확인할 계약 문구를 붙여넣어 주세요."></textarea>
+    </div>
+
+    <button type="button" class="btn btn-accent btn-scan" id="analyzeBtn">
+      <svg aria-hidden="true"><use href="#i-scan"/></svg>
+      <span>AI 10초 정밀 판독하기</span>
+    </button>
     <p class="hint" id="trialHint">첫 1회는 무료 — 위험도·점수와 2줄 요약을 바로 확인할 수 있어요.</p>
   </section>
 
-  <div class="result-box" id="resultBox">
-    <div class="verdict">
-      <div class="score-ring" id="scoreRing"><div><span id="scoreNum">0</span><small>점</small></div></div>
-      <div style="min-width:0;">
-        <span class="level-pill" id="levelPill">분석 대기</span>
+  <section class="result" id="resultBox" aria-live="polite">
+    <div class="result-head">
+      <div class="gauge" id="scoreRing">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="gauge-track" cx="60" cy="60" r="52"></circle>
+          <circle class="gauge-fill" id="gaugeFill" cx="60" cy="60" r="52"></circle>
+        </svg>
+        <div class="gauge-center">
+          <span id="scoreNum">0</span>
+          <small>위험도</small>
+        </div>
+      </div>
+      <div class="verdict-copy">
+        <span class="level-pill" id="levelPill">
+          <svg aria-hidden="true"><use href="#i-info"/></svg>
+          <span id="levelText">분석 대기</span>
+        </span>
         <p class="summary" id="resSummary"></p>
       </div>
     </div>
 
     <p class="teaser" id="resTeaser"></p>
 
-    <div class="paywall-block" id="paywallBlock" hidden>
-      <div class="locked-preview" aria-hidden="true">
-        <div class="skel-line w85"></div>
-        <div class="skel-line w70"></div>
-        <div class="skel-line w85"></div>
-        <div class="skel-line w50"></div>
-        <div class="skel-line w85"></div>
-        <div class="skel-line w70"></div>
-        <div class="skel-line w50"></div>
+    <div class="paywall" id="paywallBlock" hidden>
+      <div class="paywall-preview" aria-hidden="true">
+        <div class="skel w90"></div>
+        <div class="skel w70"></div>
+        <div class="skel w90"></div>
+        <div class="skel w55 gap"></div>
+        <div class="skel w80"></div>
+        <div class="skel w90"></div>
+        <div class="skel w70"></div>
+        <div class="skel w90"></div>
+        <div class="skel w40"></div>
       </div>
-      <div class="paywall-cta">
-        <div class="lock-badge">🔒 정밀 리포트 잠김</div>
+      <div class="paywall-veil">
+        <div class="lock-orb"><svg aria-hidden="true"><use href="#i-lock"/></svg></div>
+        <h3>정밀 리포트 잠김</h3>
         <p>세부 조항별 분석 · 수정 권고안 · 링크/QR 판독 · 다음 단계 지침이 포함됩니다.</p>
+        <ul class="paywall-list">
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>항목별 정밀 분석과 위험 근거</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>독소조항·과다청구 수정 문구</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>링크·도메인 위험도 판독</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>지금 해야 할 다음 단계 안내</li>
+        </ul>
         <div class="cta-row">
-          <button type="button" class="btn btn-pay" data-plan="single">3,900원 · 이 리포트 열기</button>
-          <button type="button" class="btn btn-alt" data-plan="pass30">4,900원 · 30일 무제한</button>
+          <button type="button" class="btn btn-primary" data-plan="single">
+            <svg aria-hidden="true"><use href="#i-lock"/></svg>정밀 리포트 열기 · 3,900원
+          </button>
+          <button type="button" class="btn btn-ghost" data-plan="pass30">30일 무제한 · 4,900원</button>
         </div>
       </div>
     </div>
 
-    <div id="fullArea" hidden>
-      <div class="section-title">핵심 근거</div>
-      <ul class="reason-list" id="resReasons"></ul>
-
-      <div class="section-title">지금 해야 할 일</div>
-      <div class="action-box" id="resAction"></div>
-
-      <div id="detailsWrap">
-        <div class="section-title">항목별 정밀 분석</div>
-        <div id="resItems"></div>
-
-        <div id="nextStepsWrap">
-          <div class="section-title">다음 단계</div>
-          <ol class="steps" id="resSteps"></ol>
+    <div class="report" id="fullArea" hidden>
+      <div class="sec">
+        <div class="sec-head">
+          <svg aria-hidden="true"><use href="#i-shield-alert"/></svg>
+          <h3>핵심 근거</h3>
+          <span class="cnt" id="reasonCount">0</span>
         </div>
+        <ul class="reasons" id="resReasons"></ul>
+      </div>
+
+      <div class="sec">
+        <div class="sec-head">
+          <svg aria-hidden="true"><use href="#i-bolt"/></svg>
+          <h3>지금 해야 할 일</h3>
+        </div>
+        <div class="action">
+          <span class="ico"><svg aria-hidden="true"><use href="#i-bolt"/></svg></span>
+          <span id="resAction"></span>
+        </div>
+      </div>
+
+      <div class="sec" id="detailsWrap">
+        <div class="sec-head">
+          <svg aria-hidden="true"><use href="#i-scan"/></svg>
+          <h3>항목별 정밀 분석</h3>
+          <span class="cnt" id="itemCount">0</span>
+        </div>
+        <div id="resItems"></div>
+      </div>
+
+      <div class="sec" id="nextStepsWrap">
+        <div class="sec-head">
+          <svg aria-hidden="true"><use href="#i-check-circle"/></svg>
+          <h3>다음 단계</h3>
+        </div>
+        <ol class="steps" id="resSteps"></ol>
       </div>
 
       <div class="report-meta" id="reportMeta"></div>
     </div>
 
     <p class="disclaimer" id="resDisclaimer">※ 본 분석 결과는 AI를 활용한 참고용 분석이며, 변호사법 등에 따른 법률 자문이나 공인 감정이 아닙니다. 최종 법적·재무적 결정 전 전문가의 확인을 권장합니다. 본 리포트는 법적 효력이나 최종 결정을 대신하지 않습니다.</p>
-  </div>
+  </section>
 
-  <section class="card" id="pricingCard">
-    <h2 style="margin:0 0 4px; font-size:17px;">💳 정밀 AI 판독 이용권</h2>
-    <p style="margin:0 0 14px; font-size:13px; color:var(--ink-muted);">무료 맛보기로 위험도는 확인했어요. 정밀 리포트는 아래 이용권으로 열립니다.</p>
-    <div class="pricing-grid">
+  <section class="panel" id="pricingCard" aria-labelledby="pricingTitle">
+    <div class="pricing-head">
+      <svg aria-hidden="true"><use href="#i-card"/></svg>
+      <h2 id="pricingTitle">정밀 AI 판독 이용권</h2>
+    </div>
+    <p class="pricing-desc">무료 맛보기로 위험도는 확인했어요. 정밀 리포트는 아래 이용권으로 열립니다.</p>
+    <div class="plans">
       <div class="plan">
+        <span class="plan-kind">1회</span>
         <h3>1회 정밀 판독 리포트</h3>
-        <div class="price">3,900원 <small>/ 1건</small></div>
+        <div class="plan-price"><strong>3,900</strong><span>원 / 1건</span></div>
         <ul>
-          <li>사진·PDF 1건 항목별 정밀 분석</li>
-          <li>독소조항·과다청구 근거와 수정 문구</li>
-          <li>구매일로부터 30일 내 사용</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>사진·PDF 1건 항목별 정밀 분석</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>독소조항·과다청구 근거와 수정 문구</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>구매일로부터 30일 내 사용</li>
         </ul>
-        <button type="button" class="btn btn-pay" data-plan="single">3,900원 결제하기</button>
+        <button type="button" class="btn btn-ghost" data-plan="single">3,900원 결제하기</button>
       </div>
       <div class="plan featured">
         <span class="badge-best">가족에게 인기</span>
-        <h3>가족 안심 패스 (30일)</h3>
-        <div class="price">4,900원 <small>/ 30일</small></div>
+        <span class="plan-kind">30일</span>
+        <h3>가족 안심 패스</h3>
+        <div class="plan-price"><strong>4,900</strong><span>원 / 30일</span></div>
         <ul>
-          <li>30일간 스미싱·계약서·견적서 무제한</li>
-          <li>부모님 문자·가족 견적서까지 함께 확인</li>
-          <li>기간 내 횟수 제한 없음</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>30일간 스미싱·계약서·견적서 무제한</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>부모님 문자·가족 견적서까지 함께 확인</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg>기간 내 횟수 제한 없음</li>
         </ul>
-        <button type="button" class="btn" data-plan="pass30">4,900원 결제하기</button>
+        <button type="button" class="btn btn-primary" data-plan="pass30">4,900원 결제하기</button>
       </div>
     </div>
     <div class="pg-status" id="pgStatus">결제 수단 연결 상태를 확인하는 중…</div>
   </section>
 
-  <footer>
+  <footer class="site-footer">
     <strong>상호명:</strong> 네이키드진컴퍼니 | <strong>사업자등록번호:</strong> 155-23-01782 | <strong>대표자:</strong> 홍여진<br>
     <strong>사업장 소재지:</strong> 서울특별시 광진구 아차산로40길 40, 2층 202호 (자양동) | <strong>통신판매업신고:</strong> 제 2025-서울광진-1204 호<br>
-    <strong>고객센터:</strong> 이메일 문의 (h_yz1314@naver.com) | <strong>호스팅 제공:</strong> Render<br>
-    <a onclick="openModal('terms')">이용약관</a> · <a onclick="openModal('privacy')">개인정보처리방침</a> · <a onclick="openModal('refund')">환불 및 취소 규정</a>
+    <strong>고객센터:</strong> 이메일 문의 (h_yz1314@naver.com) | <strong>호스팅 제공:</strong> Render
+    <div class="footer-links">
+      <a onclick="openModal('terms')">이용약관</a>
+      <a onclick="openModal('privacy')">개인정보처리방침</a>
+      <a onclick="openModal('refund')">환불 및 취소 규정</a>
+    </div>
   </footer>
-</div>
+</main>
 
-<div class="modal-bg" id="modalBg" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="modal">
-    <h3 id="modalTitle"></h3>
-    <p id="modalBody"></p>
-    <button type="button" class="btn" onclick="document.getElementById('modalBg').classList.remove('open')">닫기</button>
+<!-- AI 스캔 연출 -->
+<div class="scan-layer" id="scanLayer" hidden>
+  <div class="scan-card" role="status" aria-live="polite">
+    <div class="scan-head">
+      <span class="scan-dot"></span>
+      <span id="scanModeLabel">문서 판독 중</span>
+    </div>
+    <div class="doc">
+      <div class="doc-grid"></div>
+      <div class="doc-lines">
+        <i class="t"></i>
+        <i class="a"></i>
+        <i class="b"></i>
+        <i class="hl"></i>
+        <i class="c"></i>
+        <i class="d"></i>
+        <i class="e"></i>
+      </div>
+      <span class="cnr tl"></span><span class="cnr tr"></span>
+      <span class="cnr bl"></span><span class="cnr br"></span>
+      <div class="doc-beam"></div>
+    </div>
+    <div class="scan-steps" id="scanSteps">
+      <div class="scan-step" data-step="1"><span class="step-ico"></span><span>1단계 문서 구조 파싱 중…</span></div>
+      <div class="scan-step" data-step="2"><span class="step-ico"></span><span>2단계 위험 키워드 및 독소조항 대조 중…</span></div>
+      <div class="scan-step" data-step="3"><span class="step-ico"></span><span>3단계 안전 리포트 생성 중…</span></div>
+    </div>
+    <div class="scan-prog">
+      <div class="bar"><span id="scanBar"></span></div>
+      <span class="scan-pct" id="scanPct">0%</span>
+    </div>
+    <p class="scan-foot">이미지·PDF 내용을 AI가 직접 읽고 있어요. 보통 10~30초 걸립니다.</p>
   </div>
 </div>
 
-<div class="modal-bg" id="payModalBg" onclick="if(event.target===this)closePayModal()">
-  <div class="modal pay-modal">
-    <h3 id="payModalTitle">이용권 결제</h3>
-    <p class="lead">결제할 이용권을 고르고 휴대폰 번호를 입력해 주세요.</p>
+<!-- 결제 바텀시트 -->
+<div class="sheet-bg" id="payModalBg" onclick="if(event.target===this)closePayModal()">
+  <div class="sheet pay-sheet" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h3 id="payModalTitle">이용권 결제</h3>
+      <button type="button" class="sheet-close" onclick="closePayModal()" aria-label="결제 창 닫기">
+        <svg aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <p class="sheet-lead">결제할 이용권을 고르고 휴대폰 번호를 입력해 주세요.</p>
+
     <div class="pay-plans" id="payPlans">
       <label class="pay-plan" data-plan-box="single">
         <input type="radio" name="payPlan" value="single">
@@ -469,19 +1567,47 @@
         <span><strong>30일 무제한 패스</strong><em>4,900원 · 30일간 무제한</em></span>
       </label>
     </div>
+
     <label class="pay-field" for="payPhone">
       <span>휴대폰 번호 (결제 확인용)</span>
       <input type="tel" id="payPhone" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-1234-5678">
     </label>
-    <p class="hint" style="text-align:left; margin: 2px 0 0;">카드 · 카카오페이 · 네이버페이 · 토스페이로 결제할 수 있어요. 결제 요청 문자는 발송되지 않습니다.</p>
+
+    <div class="pay-methods" aria-label="결제 수단">
+      <span><svg aria-hidden="true"><use href="#i-card"/></svg>카드</span>
+      <span>카카오페이</span>
+      <span>네이버페이</span>
+      <span>토스페이</span>
+    </div>
+    <p class="pay-note">결제 요청 문자는 발송되지 않습니다. 결제창에서 수단을 고르고 승인해 주세요.</p>
     <p class="pay-refund-note">디지털 콘텐츠 특성상 리포트 열람 시 환불이 제한될 수 있습니다.</p>
-    <button type="button" class="btn btn-pay" id="payGoBtn">결제창 열기</button>
-    <p class="pay-msg" id="payMsg"></p>
-    <button type="button" class="btn btn-alt" onclick="closePayModal()">취소</button>
+
+    <div class="sheet-actions">
+      <button type="button" class="btn btn-primary" id="payGoBtn">결제창 열기</button>
+      <p class="pay-msg" id="payMsg"></p>
+      <button type="button" class="btn btn-quiet" onclick="closePayModal()">취소</button>
+    </div>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<!-- 약관 시트 -->
+<div class="sheet-bg" id="modalBg" onclick="if(event.target===this)this.classList.remove('open')">
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="sheet-grab" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h3 id="modalTitle"></h3>
+      <button type="button" class="sheet-close" onclick="document.getElementById('modalBg').classList.remove('open')" aria-label="닫기">
+        <svg aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <p class="legal" id="modalBody"></p>
+    <div class="sheet-actions">
+      <button type="button" class="btn btn-quiet" onclick="document.getElementById('modalBg').classList.remove('open')">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
   const state = {
@@ -506,10 +1632,26 @@
     pass30: { plan: 'pass30', amount: 4900, name: '세이프체크 30일 무제한 패스' }
   };
 
+  const MODE_NOTE = {
+    smishing: '문자 캡처·링크를 올리면 사칭·송금 요구·악성 링크 신호를 짚어 드립니다.',
+    quote: '견적서 사진·PDF를 올리면 항목별 단가와 합계, 과다 청구 항목을 대조합니다.',
+    contract: '계약서 사진·PDF를 올리면 독소조항과 책임 전가·과도한 위약금 조항을 찾습니다.'
+  };
+  const MODE_SCAN = {
+    smishing: '스미싱 문자 판독 중',
+    quote: '견적서 검증 중',
+    contract: '계약서 검토 중'
+  };
+  const ANALYZE_LABEL = '<svg aria-hidden="true"><use href="#i-scan"/></svg><span>AI 10초 정밀 판독하기</span>';
+
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+  function icon(id) {
+    return '<svg aria-hidden="true"><use href="#i-' + id + '"/></svg>';
+  }
 
   function readPassToken() {
     try { return localStorage.getItem(PASS_TOKEN_KEY) || ''; } catch (e) { return ''; }
@@ -525,7 +1667,7 @@
 
   function toast(message, ms) {
     const el = $('toast');
-    el.innerHTML = message;
+    el.innerHTML = icon('check-circle') + '<span>' + message + '</span>';
     el.classList.add('show');
     clearTimeout(toast._t);
     toast._t = setTimeout(() => el.classList.remove('show'), ms || 4200);
@@ -533,9 +1675,9 @@
 
   function notice(message, kind) {
     const el = $('globalNotice');
-    if (!message) { el.className = 'notice'; el.textContent = ''; return; }
+    if (!message) { el.className = 'notice'; el.innerHTML = ''; return; }
     el.className = 'notice show' + (kind ? ' ' + kind : '');
-    el.innerHTML = message;
+    el.innerHTML = icon(kind === 'error' ? 'alert' : kind === 'ok' ? 'check-circle' : 'info') + '<span>' + message + '</span>';
   }
 
   // ---------------------------------------------------------------- 이용권 상태
@@ -550,7 +1692,7 @@
         chip.textContent = `1회권 ${pass.credits}건 남음`;
       }
       $('trialHint').textContent = '이용권으로 정밀 리포트 전체를 열람할 수 있어요.';
-      $('trialHint').style.color = 'var(--green)';
+      $('trialHint').style.color = 'var(--safe)';
       return;
     }
     if (pass && pass.plan === 'single' && !pass.active) {
@@ -575,7 +1717,7 @@
       state.pass = data.pass || null;
       if (data.payappConfigured) {
         $('pgStatus').className = 'pg-status';
-        $('pgStatus').textContent = '카드 · 카카오페이 · 네이버페이 · 토스페이로 결제할 수 있어요 (페이앱)'; 
+        $('pgStatus').textContent = '카드 · 카카오페이 · 네이버페이 · 토스페이로 결제할 수 있어요 (페이앱)';
       } else {
         $('pgStatus').className = 'pg-status pending';
         $('pgStatus').textContent = '결제 연동 정보가 아직 준비되지 않았어요. 준비되면 결제창이 열립니다.';
@@ -589,16 +1731,34 @@
     }
   }
 
-  // ---------------------------------------------------------------- 입력
-  document.querySelectorAll('.tab').forEach(t => {
+  // ---------------------------------------------------------------- 탭
+  function moveThumb(index) {
+    const thumb = $('segThumb');
+    if (!thumb) return;
+    thumb.style.transform = 'translateX(calc(' + index + ' * (100% + 4px)))';
+  }
+
+  document.querySelectorAll('.tab').forEach((t, i) => {
     t.onclick = () => {
-      document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+      document.querySelectorAll('.tab').forEach(x => {
+        x.classList.remove('active');
+        x.setAttribute('aria-selected', 'false');
+      });
       t.classList.add('active');
+      t.setAttribute('aria-selected', 'true');
       state.mode = t.dataset.mode;
       state.scanId = null;
+      moveThumb(i);
+      const note = $('modeNote');
+      note.textContent = MODE_NOTE[state.mode] || '';
+      note.style.animation = 'none';
+      void note.offsetWidth;
+      note.style.animation = 'rise .34s var(--ease) both';
     };
   });
+  moveThumb(0);
 
+  // ---------------------------------------------------------------- 입력
   const PDF_MAX_BYTES = 15 * 1024 * 1024;
 
   function humanSize(bytes) {
@@ -627,6 +1787,7 @@
     state.scanId = null;
     $('previewImg').removeAttribute('src');
     $('previewImg').style.display = 'none';
+    $('uploadBox').classList.remove('has-file');
     hidePdfChip();
   }
 
@@ -642,7 +1803,8 @@
       hidePdfChip();
       const img = $('previewImg');
       img.src = dataUrl;
-      img.style.display = 'inline-block';
+      img.style.display = 'block';
+      $('uploadBox').classList.add('has-file');
       state.scanId = null;
       notice('');
     };
@@ -664,6 +1826,7 @@
       state.scanId = null;
       $('previewImg').removeAttribute('src');
       $('previewImg').style.display = 'none';
+      $('uploadBox').classList.add('has-file');
       showPdfChip();
       notice('PDF를 올렸어요. 아래 <b>AI 10초 정밀 판독하기</b>를 누르면 글자와 표를 함께 읽습니다.', 'ok');
     };
@@ -682,17 +1845,17 @@
   $('photoInput').onchange = (e) => {
     const file = e.target.files && e.target.files[0];
     if (file) handleFile(file);
-    e.target.value = '';  // 같은 파일을 다시 골라도 인식되게
+    e.target.value = '';
   };
 
   const uploadBox = $('uploadBox');
   ['dragenter', 'dragover'].forEach(evt => uploadBox.addEventListener(evt, (e) => {
     e.preventDefault();
-    uploadBox.style.borderColor = 'var(--navy)';
+    uploadBox.classList.add('drag');
   }));
   ['dragleave', 'drop'].forEach(evt => uploadBox.addEventListener(evt, (e) => {
     e.preventDefault();
-    uploadBox.style.borderColor = '';
+    uploadBox.classList.remove('drag');
   }));
   uploadBox.addEventListener('drop', (e) => {
     const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
@@ -725,20 +1888,78 @@
     });
   }
 
+  // ---------------------------------------------------------------- 스캔 연출
+  const SCAN_STEPS = [0, 3400, 8600];
+  let scanTick = null;
+  let scanDone = false;
+
+  function markStep(n, stateName) {
+    const el = document.querySelector('.scan-step[data-step="' + n + '"]');
+    if (!el) return;
+    el.classList.remove('active', 'done');
+    if (stateName) el.classList.add(stateName);
+  }
+
+  function setScanPct(pct) {
+    const v = Math.max(0, Math.min(100, pct));
+    $('scanBar').style.width = v.toFixed(1) + '%';
+    $('scanPct').textContent = Math.round(v) + '%';
+  }
+
+  function startScan() {
+    scanDone = false;
+    const layer = $('scanLayer');
+    layer.hidden = false;
+    requestAnimationFrame(() => layer.classList.add('on'));
+    $('scanModeLabel').textContent = MODE_SCAN[state.mode] || '문서 판독 중';
+    for (let i = 1; i <= 3; i++) markStep(i, null);
+    markStep(1, 'active');
+    setScanPct(6);
+    const t0 = performance.now();
+    clearInterval(scanTick);
+    scanTick = setInterval(() => {
+      const t = performance.now() - t0;
+      if (t >= SCAN_STEPS[2]) { markStep(1, 'done'); markStep(2, 'done'); markStep(3, 'active'); }
+      else if (t >= SCAN_STEPS[1]) { markStep(1, 'done'); markStep(2, 'active'); }
+      const pct = 6 + (92 - 6) * (1 - Math.exp(-t / 8200));
+      setScanPct(pct);
+    }, 200);
+  }
+
+  function finishScan() {
+    return new Promise((resolve) => {
+      if (scanDone) return resolve();
+      scanDone = true;
+      clearInterval(scanTick);
+      scanTick = null;
+      markStep(1, 'done');
+      markStep(2, 'done');
+      markStep(3, 'done');
+      setScanPct(100);
+      const layer = $('scanLayer');
+      setTimeout(() => {
+        layer.classList.remove('on');
+        setTimeout(() => { layer.hidden = true; resolve(); }, 300);
+      }, 380);
+    });
+  }
+
   // ---------------------------------------------------------------- 분석
   async function analyze() {
     if (state.analyzing) return;
     const text = $('textInput').value.trim();
     if (!text && !state.image && !state.pdf && !state.scanId) {
       notice('사진이나 PDF 파일을 올리거나 내용을 입력해 주세요.', 'error');
+      $('uploadBox').classList.add('drag');
+      setTimeout(() => $('uploadBox').classList.remove('drag'), 900);
       return;
     }
     const btn = $('analyzeBtn');
     state.analyzing = true;
-    const original = btn.innerHTML;
-    btn.innerHTML = '<span class="spinner"></span>AI가 파일을 읽고 있어요…';
     btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span><span>AI가 파일을 읽고 있어요…</span>';
     notice('');
+    startScan();
 
     try {
       const payload = { mode: state.mode, text: text, image: state.image, pdf: state.pdf, passToken: readPassToken() };
@@ -749,6 +1970,7 @@
         body: JSON.stringify(payload)
       });
       const data = await r.json().catch(() => ({}));
+      await finishScan();
 
       if (data.code === 'payment_required' || r.status === 402) {
         renderPaywallState(data);
@@ -765,6 +1987,7 @@
         renderPassChip(state.pass || data.pass, false);
         notice('');
         scrollToResult();
+        toast('정밀 리포트가 열렸어요.');
       } else if (data.preview) {
         if (data.preview.scanId) {
           state.scanId = data.preview.scanId;
@@ -772,13 +1995,15 @@
         }
         if (data.pass) { state.pass = data.pass; }
         renderPreview(data.preview);
+        renderPassChip(state.pass, false);
         scrollToResult();
       }
     } catch (err) {
+      await finishScan();
       notice('네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', 'error');
     } finally {
       state.analyzing = false;
-      btn.innerHTML = original;
+      btn.innerHTML = ANALYZE_LABEL;
       btn.disabled = false;
     }
   }
@@ -814,8 +2039,16 @@
   function scrollToResult() {
     const box = $('resultBox');
     if (!box.classList.contains('show')) return;
-    setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    setTimeout(() => box.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   }
+
+  // ---------------------------------------------------------------- 결과 렌더
+  const LEVELS = {
+    danger: { label: '위험', icon: 'shield-alert', color: '#DE4339' },
+    warn: { label: '주의', icon: 'alert', color: '#C0760A' },
+    safe: { label: '안전', icon: 'check-circle', color: '#0E9D6E' }
+  };
+  const GAUGE_LEN = 2 * Math.PI * 52;
 
   function levelLabel(level) {
     return level === 'danger' ? '위험' : level === 'safe' ? '안전' : '주의';
@@ -823,15 +2056,31 @@
 
   function setVerdict(level, score) {
     const lv = (level === 'danger' || level === 'safe') ? level : 'warn';
-    $('resultBox').className = 'result-box show ' + lv;
+    const meta = LEVELS[lv];
+    const box = $('resultBox');
+    box.className = 'result show ' + lv;
+
     const pill = $('levelPill');
     pill.className = 'level-pill ' + lv;
-    pill.textContent = levelLabel(lv);
-    $('scoreNum').textContent = String(score || 0);
-    const color = lv === 'danger' ? '#DC2626' : lv === 'safe' ? '#16A34A' : '#D97706';
-    const ring = $('scoreRing');
-    ring.style.setProperty('--ring', color);
-    ring.style.setProperty('--deg', Math.round((Math.max(0, Math.min(100, score || 0)) / 100) * 360) + 'deg');
+    pill.innerHTML = icon(meta.icon) + '<span id="levelText">' + meta.label + '</span>';
+
+    const value = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
+    $('gaugeFill').style.strokeDashoffset = String(GAUGE_LEN * (1 - value / 100));
+    countUp(value);
+  }
+
+  function countUp(target) {
+    const el = $('scoreNum');
+    const t0 = performance.now();
+    const dur = 1000;
+    cancelAnimationFrame(countUp._raf);
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur);
+      const eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (p < 1) countUp._raf = requestAnimationFrame(step);
+    };
+    countUp._raf = requestAnimationFrame(step);
   }
 
   function renderPreview(preview) {
@@ -840,23 +2089,27 @@
     const bits = [];
     if (preview.reason_count) bits.push(`위험 신호 ${preview.reason_count}건`);
     if (preview.detail_count) bits.push(`정밀 점검 항목 ${preview.detail_count}개`);
-    $('resTeaser').textContent = bits.length
+    const teaser = $('resTeaser');
+    teaser.textContent = bits.length
       ? bits.join(' · ') + ' 확인됨 — 세부 내용은 정밀 리포트에서 공개됩니다.'
       : '세부 근거와 조치안은 정밀 리포트에서 공개됩니다.';
+    teaser.classList.add('show');
     $('paywallBlock').hidden = false;
     $('fullArea').hidden = true;
     $('pricingCard').style.display = '';
   }
 
   function renderPaywallState(data) {
-    $('resultBox').className = 'result-box show warn';
-    $('levelPill').className = 'level-pill';
-    $('levelPill').textContent = '이용권 필요';
+    const box = $('resultBox');
+    box.className = 'result show warn';
+    $('levelPill').className = 'level-pill neutral';
+    $('levelPill').innerHTML = icon('lock') + '<span id="levelText">이용권 필요</span>';
     $('scoreNum').textContent = '—';
-    $('scoreRing').style.setProperty('--ring', '#94A3B8');
-    $('scoreRing').style.setProperty('--deg', '0deg');
+    $('gaugeFill').style.strokeDashoffset = String(GAUGE_LEN);
     $('resSummary').textContent = '무료 맛보기를 이미 사용하셨어요. 사진이나 PDF를 다시 올리면 정밀 리포트가 바로 만들어집니다.';
-    $('resTeaser').textContent = '3,900원 1회권 또는 4,900원 30일 패스로 계속 판독할 수 있어요.';
+    const teaser = $('resTeaser');
+    teaser.textContent = '3,900원 1회권 또는 4,900원 30일 패스로 계속 판독할 수 있어요.';
+    teaser.classList.add('show');
     $('paywallBlock').hidden = true;
     $('fullArea').hidden = true;
     $('pricingCard').style.display = '';
@@ -871,6 +2124,7 @@
     $('fullArea').hidden = false;
 
     const reasons = Array.isArray(result.reasons) ? result.reasons : [];
+    $('reasonCount').textContent = String(reasons.length);
     $('resReasons').innerHTML = reasons.length
       ? reasons.map(r => `<li>${esc(r)}</li>`).join('')
       : '<li>세부 위험 신호가 발견되지 않았습니다.</li>';
@@ -879,30 +2133,37 @@
 
     const details = result.details || {};
     const items = Array.isArray(details.items) ? details.items : [];
+    $('itemCount').textContent = String(items.length);
     $('resItems').innerHTML = items.length
-      ? items.map(it => {
+      ? items.map((it) => {
           const sev = (it.severity === 'high' || it.severity === 'low') ? it.severity : 'medium';
           const sevLabel = sev === 'high' ? '높음' : sev === 'low' ? '낮음' : '중간';
-          return `<div class="item-card">
-            <div class="item-head"><strong>${esc(it.title || '확인 항목')}</strong><span class="sev ${sev}">위험도 ${sevLabel}</span></div>
+          return `<div class="item">
+            <div class="item-top">
+              <h4>${esc(it.title || '확인 항목')}</h4>
+              <span class="sev ${sev}">위험도 ${sevLabel}</span>
+            </div>
             <p class="item-detail">${esc(it.detail || '')}</p>
-            ${it.fix ? `<p class="item-fix">✅ ${esc(it.fix)}</p>` : ''}
+            ${it.fix ? `<p class="item-fix">${icon('check')}<span>${esc(it.fix)}</span></p>` : ''}
           </div>`;
         }).join('')
-      : '<p class="item-detail">항목별 세부 내역이 없습니다.</p>';
+      : '<div class="item"><p class="item-detail">항목별 세부 내역이 없습니다.</p></div>';
 
     const steps = Array.isArray(details.next_steps) ? details.next_steps : [];
     $('nextStepsWrap').hidden = steps.length === 0;
     $('resSteps').innerHTML = steps.map(s => `<li>${esc(s)}</li>`).join('');
 
+    const teaser = $('resTeaser');
     if (details.verdict_line) {
-      $('resTeaser').textContent = details.verdict_line;
+      teaser.textContent = details.verdict_line;
+      teaser.classList.add('show');
     } else {
-      $('resTeaser').textContent = '';
+      teaser.textContent = '';
+      teaser.classList.remove('show');
     }
 
     const meta = [];
-    meta.push(`판독 시각 ${new Date().toLocaleString('ko-KR', { hour12: false })}`);
+    meta.push('판독 시각 ' + new Date().toLocaleString('ko-KR', { hour12: false }));
     if (pass && pass.active && pass.plan === 'pass30') meta.push(`안심 패스 D-${pass.daysLeft}`);
     if (pass && pass.plan === 'single') meta.push(pass.credits > 0 ? `1회권 ${pass.credits}건 남음` : '1회권 사용 완료');
     $('reportMeta').innerHTML = meta.map(m => `<span>${esc(m)}</span>`).join('');
@@ -912,6 +2173,11 @@
   // ---------------------------------------------------------------- 결제 (페이앱)
   document.querySelectorAll('button[data-plan]').forEach(btn => {
     btn.addEventListener('click', () => openPayModal(btn.dataset.plan));
+  });
+
+  $('passChip').addEventListener('click', () => {
+    if (state.pass && state.pass.active) { toast('이용권이 적용되어 있어요.'); return; }
+    $('pricingCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
   });
 
   function selectedPlanKey() {
@@ -947,7 +2213,7 @@
     $('payGoBtn').disabled = false;
     syncPlanHighlight();
     $('payModalBg').classList.add('open');
-    setTimeout(() => $('payPhone').focus(), 80);
+    setTimeout(() => $('payPhone').focus(), 120);
   }
 
   function closePayModal() {
@@ -1029,13 +2295,21 @@
     if (pending.text) $('textInput').value = pending.text;
     if (state.image) {
       $('previewImg').src = state.image;
-      $('previewImg').style.display = 'inline-block';
+      $('previewImg').style.display = 'block';
+      $('uploadBox').classList.add('has-file');
       hidePdfChip();
     } else if (state.pdf) {
       $('previewImg').style.display = 'none';
       showPdfChip();
     }
-    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.mode === state.mode));
+    document.querySelectorAll('.tab').forEach((x, i) => {
+      const on = x.dataset.mode === state.mode;
+      x.classList.toggle('active', on);
+      x.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on) moveThumb(i);
+    });
+    const note = $('modeNote');
+    note.textContent = MODE_NOTE[state.mode] || '';
   }
 
   async function fetchPayappStatus(orderId) {
@@ -1108,6 +2382,7 @@
       refund: ['환불 및 취소 규정', '1. 1회 정밀 판독 리포트(3,900원): 리포트를 열람하기 전에는 결제일로부터 7일 이내 전액 환불됩니다. 리포트를 열람한 후에는 디지털 콘텐츠 제공이 완료된 것으로 보아 환불이 제한됩니다.\n2. 가족 안심 패스(4,900원 / 30일): 결제일로부터 7일 이내이고 서비스를 전혀 사용하지 않은 경우 전액 환불됩니다. 사용한 경우 잔여 기간을 일할 계산하여 환불합니다.\n3. 환불 요청: h_yz1314@naver.com 로 주문번호와 함께 요청해 주시면 영업일 3일 이내 처리합니다.\n4. 결제 오류·중복 결제: 확인 후 전액 환불합니다.']
     };
     const item = map[type];
+    if (!item) return;
     $('modalTitle').textContent = item[0];
     $('modalBody').textContent = item[1];
     $('modalBg').classList.add('open');
