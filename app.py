@@ -2,12 +2,13 @@
 
 구조 요약
 - 무료 맛보기 1회: 위험도/점수 + 2줄 요약만 공개 (HMAC 서명 쿠키로 1회 제한)
-- 유료 열람: 3,900원 1회 정밀 리포트 / 4,900원 30일 무제한 패스
+- 유료 열람: 1회 정밀 리포트 — 첫 구매 특가 1,000원, 이후 1,900원 / 6,900원 30일 무제한 패스
+  (첫 구매 여부는 서명 쿠키 sc_used_welcome + 주문 DB의 동일 번호 결제 이력으로 서버가 판정한다)
 - 결제: 페이앱(PayApp) REST API v2 — payrequest로 결제창을 만들고, feedbackurl 웹노티로
   승인 결과를 받아 SQLite 주문 기록에 반영한다. 결제창 복귀 후에는 status API로 이용권을 발급한다.
 - 패스는 HMAC 서명 토큰(쿠키 + X-Pass-Token)으로 발급되어 Render가 재시작해도 유지된다.
 - 입력은 사진(base64)뿐 아니라 PDF 파일도 받는다. PDF는 텍스트를 추출하고 앞 몇 페이지를
-  그림으로 렌더링해 Vision 모델에 함께 넘긴다(스캔 PDF·표·견적서 레이아웃 대응).
+  그림으로 렌더링해 Vision 모델에 함께 넘긴다(스캔 PDF·표·등기부등본 레이아웃 대응).
 """
 
 import base64
@@ -51,12 +52,23 @@ TRIAL_COOKIE = "sc_trial"
 TRIAL_TTL = 60 * 60 * 24 * 365  # 무료 맛보기 기록 보존 1년
 PASS_HEADER = "X-Pass-Token"
 
+# 첫 구매 특가 소진 표시(서명 쿠키). 쿠키를 지워도 주문 DB의 같은 번호 결제 이력이 남아
+# 서버가 다시 1,000원을 주지 않는다.
+WELCOME_COOKIE = "sc_used_welcome"
+WELCOME_TTL = 60 * 60 * 24 * 365  # 특가 소진 기록 보존 1년
+
+WELCOME_PRICE = 1000  # 첫 구매 특가(페이앱 최소 결제 금액)
+SINGLE_PRICE = 1900  # 첫 구매 이후 1회 정밀 리포트 정가
+PASS30_PRICE = 6900  # 30일 무제한 패스
+
 PLANS = {
     "single": {
         "plan": "single",
         "name": "1회 정밀 판독 리포트",
         "goodname": "세이프체크 1회 정밀 판독",
-        "amount": 3900,
+        "amount": SINGLE_PRICE,
+        "welcome_amount": WELCOME_PRICE,
+        "amounts": (WELCOME_PRICE, SINGLE_PRICE),
         "days": 0,
         "credits": 1,
         "credit_valid_days": 30,
@@ -65,7 +77,8 @@ PLANS = {
         "plan": "pass30",
         "name": "가족 안심 패스 (30일)",
         "goodname": "세이프체크 30일 무제한 패스",
-        "amount": 4900,
+        "amount": PASS30_PRICE,
+        "amounts": (PASS30_PRICE,),
         "days": 30,
         "credits": None,
     },
@@ -207,6 +220,15 @@ def trial_payload() -> dict:
     return {"v": 1, "typ": "trial", "iat": now, "exp": now + TRIAL_TTL, "jti": secrets.token_hex(8)}
 
 
+def welcome_payload(order_id=None) -> dict:
+    """첫 구매 특가 소진 표시(서명 쿠키). 이미 유료 결제를 마쳤다는 사실만 담는다."""
+    now = int(time.time())
+    payload = {"v": 1, "typ": "welcome", "iat": now, "exp": now + WELCOME_TTL, "jti": secrets.token_hex(8)}
+    if order_id:
+        payload["oid"] = str(order_id)
+    return payload
+
+
 def pass_status(payload):
     if not payload or payload.get("typ") != "pass":
         return {"active": False, "plan": None, "credits": None, "expiresAt": None, "daysLeft": 0}
@@ -251,6 +273,38 @@ def trial_used() -> bool:
     return bool(payload and payload.get("typ") == "trial")
 
 
+def welcome_used() -> bool:
+    """이미 첫 구매 특가를 쓰고 난 이용자인지. HMAC 서명이라 값 위조로는 되돌릴 수 없다."""
+    payload = verify_token(request.cookies.get(WELCOME_COOKIE))
+    return bool(payload and payload.get("typ") == "welcome")
+
+
+def phone_has_purchase(phone: str) -> bool:
+    """같은 휴대폰 번호로 결제가 끝난 주문이 있는지 — 쿠키를 지운 우회를 서버 기록으로 막는다."""
+    digits = re.sub(r"\D", "", str(phone or ""))
+    if not digits:
+        return False
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute(
+                "SELECT 1 FROM payapp_orders WHERE phone = ? AND status IN ('paid', 'used') LIMIT 1",
+                (digits,),
+            ).fetchone()
+        finally:
+            conn.close()
+    return row is not None
+
+
+def first_purchase_eligible(phone=None) -> bool:
+    """첫 정밀 리포트 특가(1,000원) 대상인지. 쿠키와 주문 기록을 모두 서버에서 확인한다."""
+    if welcome_used():
+        return False
+    if phone and phone_has_purchase(phone):
+        return False
+    return True
+
+
 def cookie_kwargs(max_age: int) -> dict:
     forwarded = (request.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
     secure = (
@@ -267,7 +321,7 @@ def cookie_kwargs(max_age: int) -> dict:
     }
 
 
-def json_response(payload, status=200, pass_token=None, pass_max_age=None, set_trial=False):
+def json_response(payload, status=200, pass_token=None, pass_max_age=None, set_trial=False, set_welcome=False):
     resp = make_response(jsonify(payload), status)
     if pass_token:
         resp.set_cookie(
@@ -277,6 +331,8 @@ def json_response(payload, status=200, pass_token=None, pass_max_age=None, set_t
         )
     if set_trial:
         resp.set_cookie(TRIAL_COOKIE, sign_token(trial_payload()), **cookie_kwargs(TRIAL_TTL))
+    if set_welcome:
+        resp.set_cookie(WELCOME_COOKIE, sign_token(welcome_payload()), **cookie_kwargs(WELCOME_TTL))
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
@@ -342,7 +398,8 @@ CREATE TABLE IF NOT EXISTS payapp_orders (
     pass_payload TEXT,
     created_at   TEXT NOT NULL,
     updated_at   TEXT,
-    used_at      TEXT
+    used_at      TEXT,
+    welcome      INTEGER NOT NULL DEFAULT 0
 )
 """
 _DB_LOCK = threading.Lock()
@@ -360,6 +417,10 @@ def _connect():
     if path not in _DB_READY:
         conn.execute(_SCHEMA_SQL)
         conn.execute("CREATE INDEX IF NOT EXISTS idx_payapp_orders_mul_no ON payapp_orders(mul_no)")
+        # 가격 개편 전에 만들어진 DB에는 welcome 열이 없다 → 첫 구매 특가 기록을 남기려면 열을 더해 준다.
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(payapp_orders)")}
+        if "welcome" not in columns:
+            conn.execute("ALTER TABLE payapp_orders ADD COLUMN welcome INTEGER NOT NULL DEFAULT 0")
         conn.commit()
         _DB_READY.add(path)
     return conn
@@ -395,15 +456,15 @@ def find_order_by_mul_no(mul_no):
     return dict(row) if row else None
 
 
-def create_order(order_id, plan, amount, phone):
+def create_order(order_id, plan, amount, phone, welcome=0):
     now = _now_iso()
     with _DB_LOCK:
         conn = _connect()
         try:
             conn.execute(
-                "INSERT INTO payapp_orders (order_id, plan, amount, phone, status, created_at, updated_at)"
-                " VALUES (?, ?, ?, ?, 'pending', ?, ?)",
-                (str(order_id), plan, int(amount), phone or "", now, now),
+                "INSERT INTO payapp_orders (order_id, plan, amount, phone, status, created_at, updated_at, welcome)"
+                " VALUES (?, ?, ?, ?, 'pending', ?, ?, ?)",
+                (str(order_id), plan, int(amount), phone or "", now, now, 1 if welcome else 0),
             )
             conn.commit()
         finally:
@@ -430,7 +491,7 @@ def update_order(order_id, **fields):
 
 _ORDER_COLUMNS = {
     "plan", "amount", "phone", "status", "pay_state", "mul_no", "pay_type", "pay_date",
-    "pass_token", "pass_payload", "used_at",
+    "pass_token", "pass_payload", "used_at", "welcome",
 }
 
 
@@ -461,19 +522,67 @@ PROMPTS = {
         "링크는 도메인 철자 변조, 단축 URL, 해외 TLD, 공식 도메인과의 유사도를 근거로 평가하고, "
         "URL이 보이면 details.items에 '링크/도메인' 항목으로 따로 넣어라."
     ),
-    "quote": (
-        "너는 한국 인테리어·제작·인쇄 견적서 검증 전문가다. 사진 속 세부 항목과 금액을 읽어 "
-        "항목별 합산과 표기 총액(부가세 포함/별도)이 일치하는지 계산하고, 단가가 시세보다 과도하게 높은 항목, "
-        "근거 없는 옵션비·운반비·철거비, 중복 청구, 누락된 항목을 지적하라. "
-        "details.items에는 항목별 점검 결과를, next_steps에는 협상·재견적 요청 문구 예시를 넣어라."
+    "trade": (
+        "너는 한국 중고거래·부업(재테크) 사기 탐지 전문가다. 당근마켓·번개장터·중고나라·인스타 DM·텔레그램 대화와 "
+        "모집 공고를 읽고 다음 사기 수법을 하나씩 대조해 위험도를 판정하라.\n"
+        "(1) 가짜 안전결제: 당근페이·네이버페이·토스·번개장터 안전결제를 사칭한 외부 링크와 가짜 결제 페이지, "
+        "안전결제라며 링크로 유도하는 행위, 정상 앱 안에서만 결제되는 실제 절차와의 차이. "
+        "(2) 선입금·예약금 유도: 물건을 보여 주기 전 입금 요구, 배송비·예약금을 먼저 달라는 요구, 계좌번호만 먼저 보내는 패턴. "
+        "(3) 가짜 송금증: 입금 캡처·송금 확인증·잔액 캡처의 위조 징후, 입금 확인 전에 물건·계정을 넘기라는 요구. "
+        "(4) 신분 위장: 사업자등록증·신분증·통장 사본을 신뢰 장치로 내미는 행위와 그 위조 가능성. "
+        "(5) 부업·알바 사기: 팀미션·리뷰 알바·상품권 까기·쇼핑몰 결제 후 환급·고수익 보장·해외선물·코인 리딩방, "
+        "수수료·보증금·예치금을 먼저 요구하는 구조, 텔레그램·오픈채팅으로 옮기자는 유도, 먹튀 쇼핑몰의 징후. "
+        "근거는 화면에서 실제로 읽힌 문구·금액·계좌·링크 도메인으로만 제시하고, 확실하지 않으면 '추정'이라고 밝혀라. "
+        "details.items에는 '안전결제 링크/도메인', '선입금·송금 유도', '신분·서류 위조 신호', '부업 구조' 같은 항목을 넣고, "
+        "next_steps에는 거래를 중단하거나 안전하게 확인하는 구체적인 순서와 사기 의심 시 신고처(112·경찰청 사이버상담 182)를 넣어라."
+    ),
+    "realestate": (
+        "너는 한국 부동산·전월세 계약 검토 전문가다. 등기부등본·건축물대장·전월세(임대차) 계약서를 읽고 "
+        "전세·월세 사기 위험을 판정하라.\n"
+        "(1) 등기 권리관계: 근저당·가압류·가처분·신탁등기·경매개시결정, 소유자와 임대인의 일치 여부, "
+        "보증금 대비 채권최고액 비율, 공동담보·지상권·전세권 설정. "
+        "(2) 계약 상대방: 대리인 계약 시 위임장·인감증명서, 법인 임대차의 법인등기부, 등기부등본 위조 징후. "
+        "(3) 계약 조건: 보증금·차임·관리비 범위, 수선비·시설비 전가, 원상복구 범위, 계약금 반환·해지 조건, "
+        "자동 갱신·독소 특약, 계약금을 현금으로 요구하는 행위. "
+        "(4) 보호 장치: 전입신고·확정일자·보증금 반환보증(HUG·HF) 가입 조건, 잔금일 전 근저당 말소 확인. "
+        "문서에 실제로 적힌 갑구·을구 내용·조항 번호·금액만 근거로 쓰고, 읽히지 않는 부분은 확인이 필요하다고 밝혀라. "
+        "details.items에는 '등기 권리관계', '임대인·대리인 확인', '보증금 보호 장치', '특약·독소조항' 항목을 넣고, "
+        "next_steps에는 잔금 전에 확인할 서류와 신고 절차를 순서대로 넣어라."
     ),
     "contract": (
-        "너는 한국 계약서 검토 전문가다. 계약서/특약 조항을 조항 단위로 읽어 "
+        "너는 한국 계약서 검토 전문가다. 근로·프리랜서·용역·외주·합의서 등 계약서를 조항 단위로 읽어 "
         "일방적 해지권, 과도한 위약금, 책임 전가, 자동 갱신, 관할법원·분쟁 조항, "
-        "모호한 이행 조건 같은 독소조항과 위법 소지를 찾아라. "
+        "모호한 이행 조건, 지식재산권·비밀유지·경업금지 과도 조항 같은 독소조항과 위법 소지를 찾아라. "
         "details.items에는 조항 원문(요약 인용)과 문제점, 수정 문구(fix)를 함께 넣어라."
     ),
+    "official": (
+        "너는 한국 공문서·고지서 진위 감별 전문가다. 법원 등기소·검찰·경찰 출석요구서, 과태료 고지서, "
+        "국세청·지방세·건강보험공단·국민연금 안내문, 환급·체납·미납 통지서를 읽고 사칭 여부를 판정하라.\n"
+        "(1) 발신기관: 기관명·로고·직인·문서번호·발신일·담당 부서·대표전화가 실제 기관 형식과 맞는지, "
+        "문서에 적힌 전화번호와 공식 대표번호의 차이. "
+        "(2) 링크·QR: .go.kr이 아닌 도메인, .go.kr 철자 변조, 단축 URL, 앱 설치·APK 다운로드 유도, "
+        "정부24·홈택스·The건강보험 같은 공식 앱과 다른 경로로 유도하는지. "
+        "(3) 요구 행위: 계좌번호로 직접 입금 요구, 개인정보·카드번호·인증번호 입력 요구, 원격제어 앱 설치, "
+        "'미납 시 압류·구속' 같은 즉시 압박 표현, 환급·지원금을 미끼로 한 정보 입력. "
+        "(4) 정상 절차와 대조: 실제 기관은 등기우편·공식 앱·홈페이지 고지서 조회로 안내하며, 문자 링크로 "
+        "과태료를 걷거나 환급 계좌를 묻지 않는다는 점을 기준으로 판단하라. "
+        "문서에서 실제로 읽힌 기관명·문서번호·계좌·도메인·금액만 근거로 쓰고, 사진이 흐리면 확인이 필요하다고 밝혀라. "
+        "details.items에는 '발신기관·직인', '문서번호·금액', '링크/QR 도메인', '납부·환급 요구 방식' 항목을 넣고, "
+        "next_steps에는 공식 번호로 직접 확인하는 방법(기관 대표번호·정부24·홈택스 조회)을 순서대로 넣어라."
+    ),
 }
+
+# 견적서 판독은 중고거래·부업 사기 판독으로 대체했다. 예전 화면·링크·테스트가 보내는 "quote"는
+# 같은 판독을 받도록 trade로 이어 준다.
+MODE_ALIASES = {"quote": "trade", "estimate": "trade", "used": "trade", "job": "trade"}
+
+
+def normalize_mode(mode) -> str:
+    """들어온 mode를 지원하는 판독 모드 키로 맞춘다(모르면 빈 문자열)."""
+    key = str(mode or "").strip().lower()
+    key = MODE_ALIASES.get(key, key)
+    return key if key in PROMPTS else ""
+
 
 MAX_TOKENS = 2000
 
@@ -582,7 +691,7 @@ def extract_pdf(pdf_bytes: bytes) -> dict:
         )
     if b"%PDF-" not in pdf_bytes[:1024]:
         raise PdfScanError(
-            "PDF 파일로 보이지 않아요. 견적서·계약서 PDF인지 확인하고 다시 올려 주세요.", "pdf_invalid"
+            "PDF 파일로 보이지 않아요. 등기부등본·계약서·고지서 PDF인지 확인하고 다시 올려 주세요.", "pdf_invalid"
         )
 
     try:
@@ -687,7 +796,7 @@ def normalize_images(images) -> list:
 
 
 def build_content(mode: str, text: str, images, source_note: str = ""):
-    prompt = PROMPTS.get(mode, PROMPTS["smishing"]) + "\n" + SCHEMA_HINT
+    prompt = PROMPTS.get(normalize_mode(mode) or "smishing", PROMPTS["smishing"]) + "\n" + SCHEMA_HINT
     if source_note:
         prompt += "\n\n" + source_note
     if text:
@@ -872,19 +981,23 @@ def payload_too_large(_err):
 
 @app.get("/api/config")
 def config():
+    eligible = first_purchase_eligible()
     return json_response(
         {
             "ok": True,
             "payappConfigured": payapp_configured(),
             "aiConfigured": bool(openai_key()),
             "trialAvailable": not trial_used(),
+            # 첫 정밀 리포트 가격은 서버가 확정한다(쿠키를 고쳐도 1,000원을 다시 쓰지 못한다).
+            "firstPurchaseEligible": eligible,
+            "singlePrice": WELCOME_PRICE if eligible else SINGLE_PRICE,
             "pdf": {
                 "maxPages": PDF_MAX_PAGES,
                 "maxMb": PDF_MAX_BYTES // (1024 * 1024),
                 "renderPages": PDF_RENDER_PAGES,
                 "supported": fitz is not None,
             },
-            "pricing": {plan: {"name": spec["name"], "amount": spec["amount"]} for plan, spec in PLANS.items()},
+            "pricing": _pricing(),
             "pass": pass_status(verify_token(request_pass_token())),
         }
     )
@@ -903,7 +1016,8 @@ def analyze():
     if not isinstance(data, dict):
         # multipart/form-data(파일 첨부)로 들어온 경우도 받아 준다.
         data = request.form.to_dict() if request.form else {}
-    mode = data.get("mode") if data.get("mode") in PROMPTS else "smishing"
+    # 예전 "quote"(견적서) 값은 trade(중고거래·부업)로 이어 받는다.
+    mode = normalize_mode(data.get("mode")) or "smishing"
     text = (data.get("text") or "").strip()
     image_b64 = data.get("image") or ""
     scan_id = data.get("scanId") or ""
@@ -1008,10 +1122,22 @@ def analyze():
 
 
 def _pricing() -> dict:
-    return {
-        plan: {"name": spec["name"], "amount": spec["amount"], "credits": spec["credits"], "days": spec["days"]}
-        for plan, spec in PLANS.items()
-    }
+    """요금표. single은 정가(amount)와 이 이용자에게 적용되는 실제 가격(price)을 함께 준다."""
+    eligible = first_purchase_eligible()
+    plans = {}
+    for plan, spec in PLANS.items():
+        item = {
+            "name": spec["name"],
+            "amount": int(spec["amount"]),
+            "credits": spec["credits"],
+            "days": spec["days"],
+            "price": int(spec["amount"]),
+        }
+        if plan == "single":
+            item["welcomeAmount"] = WELCOME_PRICE
+            item["price"] = WELCOME_PRICE if eligible else SINGLE_PRICE
+        plans[plan] = item
+    return plans
 
 
 def _grant_full(payload: dict, result: dict):
@@ -1104,9 +1230,11 @@ def payapp_request():
         )
 
     spec = PLANS[plan]
-    amount = int(spec["amount"])
+    # 금액은 클라이언트가 보낸 값이 아니라 서버가 판정한다(첫 구매 특가 여부 포함).
+    welcome = plan == "single" and first_purchase_eligible(phone)
+    amount = WELCOME_PRICE if welcome else int(spec["amount"])
     order_id = "SC" + datetime.now(KST).strftime("%Y%m%d%H%M%S") + "-" + plan + "-" + secrets.token_hex(4)
-    create_order(order_id, plan, amount, phone)
+    create_order(order_id, plan, amount, phone, welcome=1 if welcome else 0)
 
     base = public_base_url()
     stamp = datetime.now(KST).strftime("%Y%m%d%H%M%S")
@@ -1164,6 +1292,8 @@ def payapp_request():
             "plan": plan,
             "planName": spec["name"],
             "amount": amount,
+            "originalAmount": int(spec["amount"]),
+            "welcomePrice": bool(welcome),
         }
     )
 
@@ -1218,9 +1348,26 @@ def payapp_feedback():
         price = int(str(form.get("price") or "").strip() or 0)
     except ValueError:
         price = -1
-    if price != int(order["amount"]):
+    order_amount = int(order["amount"])
+    # 주문에 기록된 금액은 그 주문을 만들 때의 요금표(1,000/1,900/6,900원) 안에 있어야 한다.
+    plan_key = normalize_plan(order["plan"])
+    allowed_amounts = set(PLANS.get(plan_key, {}).get("amounts") or ())
+    welcome_order = bool(int(order.get("welcome") or 0))
+    if not allowed_amounts or order_amount not in allowed_amounts:
         app.logger.warning(
-            "payapp feedback amount mismatch: order=%s expected=%s got=%r", order_id, order["amount"], form.get("price")
+            "payapp feedback rejected: order amount out of current price table: order=%s plan=%r amount=%s",
+            order_id, order["plan"], order_amount,
+        )
+        update_order(order_id, status="amount_mismatch", pay_state=form.get("pay_state") or "")
+        return plain("SUCCESS")
+    if plan_key == "single" and order_amount == WELCOME_PRICE and not welcome_order:
+        # 첫 구매 특가로 기록되지 않은 주문에 특가 금액이 오면 승인하지 않는다.
+        app.logger.warning("payapp feedback rejected: welcome price without welcome order: order=%s", order_id)
+        update_order(order_id, status="amount_mismatch", pay_state=form.get("pay_state") or "")
+        return plain("SUCCESS")
+    if price != order_amount:
+        app.logger.warning(
+            "payapp feedback amount mismatch: order=%s expected=%s got=%r", order_id, order_amount, form.get("price")
         )
         update_order(order_id, status="amount_mismatch", pay_state=form.get("pay_state") or "")
         return plain("SUCCESS")
@@ -1273,7 +1420,8 @@ def payapp_status():
                 "orderId": order_id,
                 "plan": plan or order["plan"],
                 "pass": {"active": False, "plan": plan or order["plan"], "credits": 0, "expiresAt": None, "daysLeft": 0},
-            }
+            },
+            set_welcome=True,
         )
 
     if status != "paid" or not plan:
@@ -1314,12 +1462,14 @@ def payapp_status():
         "plan": plan,
         "planName": PLANS[plan]["name"],
         "amount": int(order["amount"]),
+        "welcomePrice": bool(int(order.get("welcome") or 0)),
         "payType": order.get("pay_type") or "",
         "payDate": order.get("pay_date") or "",
         "pass": info,
         "token": token,
     }
-    return json_response(body, pass_token=token, pass_max_age=max_age)
+    # 유료 결제를 마쳤으므로 첫 구매 특가 소진 표시를 발급한다(다음부터 1,900원).
+    return json_response(body, pass_token=token, pass_max_age=max_age, set_welcome=True)
 
 
 if __name__ == "__main__":

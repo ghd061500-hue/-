@@ -124,19 +124,21 @@ class SafeCheckHelpers:
         return self.client.post("/api/payapp/request", json={"plan": plan, "phone": phone})
 
     def feedback(self, order_id, pay_state="4", price=None, **extra):
+        order = safecheck.get_order(order_id) or {}
+        amount = price if price is not None else int(order.get("amount") or 0)
         form = {
             "userid": PAYAPP_USERID,
             "linkkey": PAYAPP_LINKKEY,
             "linkval": PAYAPP_LINKVAL,
             "mul_no": "2000123",
             "goodname": "세이프체크 1회 정밀 판독",
-            "price": str(price if price is not None else 3900),
+            "price": str(amount),
             "recvphone": "01012345678",
             "pay_state": pay_state,
             "pay_type": "카드",
             "pay_date": "2026-12-15 01:00:00",
             "var1": order_id,
-            "var2": "single",
+            "var2": order.get("plan") or "single",
         }
         form.update(extra)
         return self.client.post("/api/payapp/feedback", data=form)
@@ -144,7 +146,7 @@ class SafeCheckHelpers:
     def pay_and_complete(self, plan="pass30", price=None):
         """결제 요청 → 페이앱 승인 feedback → 상태 확인까지 한 번에."""
         order_id = self.request_pay(plan).get_json()["orderId"]
-        amount = price if price is not None else safecheck.PLANS[plan]["amount"]
+        amount = price if price is not None else safecheck.get_order(order_id)["amount"]
         fb = self.feedback(order_id, price=amount)
         self.assertEqual(fb.get_data(as_text=True), "SUCCESS")
         return order_id, self.client.get("/api/payapp/status?order_id=" + order_id)
@@ -158,8 +160,11 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
         self.assertTrue(data["payappConfigured"])
         self.assertTrue(data["trialAvailable"])
         self.assertFalse(data["pass"]["active"])
-        self.assertEqual(data["pricing"]["single"]["amount"], 3900)
-        self.assertEqual(data["pricing"]["pass30"]["amount"], 4900)
+        self.assertEqual(data["pricing"]["single"]["amount"], 1900)
+        self.assertEqual(data["pricing"]["single"]["welcomeAmount"], 1000)
+        self.assertEqual(data["pricing"]["pass30"]["amount"], 6900)
+        self.assertTrue(data["firstPurchaseEligible"])
+        self.assertEqual(data["singlePrice"], 1000)
 
     def test_config_without_payapp_keys_is_not_configured(self):
         with mock.patch.dict(os.environ, {"PAYAPP_LINKKEY": "", "PAYAPP_REQUESTKEY": ""}):
@@ -179,7 +184,7 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
         self.assertEqual(sent["cmd"], "payrequest")
         self.assertEqual(sent["userid"], PAYAPP_USERID)
         self.assertEqual(sent["goodname"], "세이프체크 1회 정밀 판독")
-        self.assertEqual(sent["price"], "3900")
+        self.assertEqual(sent["price"], "1000")  # 첫 구매 특가
         self.assertEqual(sent["recvphone"], "01012345678")
         self.assertEqual(sent["var1"], order_id)
         self.assertEqual(sent["var2"], "single")
@@ -195,14 +200,14 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
 
         order = safecheck.get_order(order_id)
         self.assertEqual(order["status"], "pending")
-        self.assertEqual(order["amount"], 3900)
+        self.assertEqual(order["amount"], 1000)
         self.assertEqual(order["mul_no"], "2000123")
 
-    def test_payapp_request_pass30_uses_4900(self):
+    def test_payapp_request_pass30_uses_6900(self):
         r = self.request_pay("pass30")
         self.assertEqual(r.status_code, 200)
         sent = self.payapp["payapp_calls"][-1]
-        self.assertEqual(sent["price"], "4900")
+        self.assertEqual(sent["price"], "6900")
         self.assertEqual(sent["goodname"], "세이프체크 30일 무제한 패스")
         self.assertEqual(r.get_json()["plan"], "pass30")
 
@@ -251,7 +256,7 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
     # ------------------------------------------------------------ 웹노티(feedback)
     def test_feedback_paid_then_status_issues_pass_cookie(self):
         order_id = self.request_pay("pass30").get_json()["orderId"]
-        fb = self.feedback(order_id, price=4900)
+        fb = self.feedback(order_id)
         self.assertEqual(fb.status_code, 200)
         self.assertEqual(fb.get_data(as_text=True), "SUCCESS")
 
@@ -265,7 +270,7 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
         data = r.get_json()
         self.assertTrue(data["paid"])
         self.assertEqual(data["plan"], "pass30")
-        self.assertEqual(data["amount"], 4900)
+        self.assertEqual(data["amount"], 6900)
         self.assertGreaterEqual(data["pass"]["daysLeft"], 29)
         self.assertIn("sc_pass", r.headers.get("Set-Cookie", ""))
         self.assertIn("HttpOnly", r.headers.get("Set-Cookie", ""))
@@ -303,7 +308,7 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
                 "userid": PAYAPP_USERID,
                 "linkkey": "wrong",
                 "linkval": PAYAPP_LINKVAL,
-                "price": "3900",
+                "price": "1000",
                 "pay_state": "4",
                 "var1": order_id,
             },
@@ -315,7 +320,7 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
                 "userid": "attacker",
                 "linkkey": PAYAPP_LINKKEY,
                 "linkval": PAYAPP_LINKVAL,
-                "price": "3900",
+                "price": "1000",
                 "pay_state": "4",
                 "var1": order_id,
             },
@@ -341,7 +346,7 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
     def test_feedback_cancel_after_paid_blocks_status(self):
         order_id, paid = self.pay_and_complete("pass30")
         self.assertTrue(paid.get_json()["paid"])
-        fb = self.feedback(order_id, pay_state="9", price=4900)
+        fb = self.feedback(order_id, pay_state="9")
         self.assertEqual(fb.get_data(as_text=True), "SUCCESS")
         self.assertEqual(safecheck.get_order(order_id)["status"], "canceled")
         status = self.client.get("/api/payapp/status?order_id=" + order_id).get_json()
@@ -378,7 +383,7 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
                 "linkkey": PAYAPP_LINKKEY,
                 "linkval": PAYAPP_LINKVAL,
                 "mul_no": "2000123",
-                "price": "3900",
+                "price": "1000",
                 "pay_state": "4",
             },
         )
@@ -572,18 +577,19 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
     def test_page_has_seo_and_open_graph_meta(self):
         html = self.client.get("/").get_data(as_text=True)
         for token in [
-            "<title>세이프체크 | 스미싱 문자·바가지 견적서·계약서 10초 AI 위험 판독기</title>",
+            "<title>세이프체크 | 스미싱 문자·중고거래 사기·계약서 10초 AI 위험 판독기</title>",
             'name="description"',
             'name="keywords"',
             "스미싱 판독",
             "문자 사기 확인",
-            "인테리어 견적서 비교",
-            "컴퓨터 견적 검토",
+            "중고거래 사기 확인",
+            "가짜 안전결제 링크",
+            "부업 사기 확인",
             "계약서 독소조항 확인",
             'rel="canonical" href="https://safecheck-web.onrender.com/"',
             '<meta name="google-site-verification" content="F5X0AvHoT5Ef74x4bdu0hHwWoTiP8x0EqnTl-UNkbmA" />',
             'property="og:type" content="website"',
-            'property="og:title" content="세이프체크 | 스미싱 문자·바가지 견적서·계약서 10초 AI 위험 판독기"',
+            'property="og:title" content="세이프체크 | 스미싱 문자·중고거래 사기·계약서 10초 AI 위험 판독기"',
             'property="og:description"',
             'property="og:url" content="https://safecheck-web.onrender.com">',
             'property="og:site_name" content="세이프체크"',
@@ -591,6 +597,181 @@ class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
             self.assertIn(token, html)
         head = html.split("</head>")[0]
         self.assertIn('property="og:url"', head)
+
+
+class PricingPolicyTests(SafeCheckHelpers, unittest.TestCase):
+    """가격 정책: 첫 정밀 리포트 1,000원 → 이후 1,900원, 30일 패스 6,900원."""
+
+    def test_config_exposes_welcome_and_regular_price(self):
+        data = self.client.get("/api/config").get_json()
+        self.assertTrue(data["firstPurchaseEligible"])
+        self.assertEqual(data["singlePrice"], 1000)
+        self.assertEqual(data["pricing"]["single"]["amount"], 1900)
+        self.assertEqual(data["pricing"]["single"]["welcomeAmount"], 1000)
+        self.assertEqual(data["pricing"]["single"]["price"], 1000)
+        self.assertEqual(data["pricing"]["pass30"]["amount"], 6900)
+        self.assertEqual(data["pricing"]["pass30"]["price"], 6900)
+
+    def test_first_single_report_is_1000_won(self):
+        body = self.request_pay("single").get_json()
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["amount"], 1000)
+        self.assertEqual(body["originalAmount"], 1900)
+        self.assertTrue(body["welcomePrice"])
+        self.assertEqual(self.payapp["payapp_calls"][-1]["price"], "1000")
+        order = safecheck.get_order(body["orderId"])
+        self.assertEqual(order["amount"], 1000)
+        self.assertEqual(order["welcome"], 1)
+
+    def test_welcome_price_is_used_once_per_browser(self):
+        order_id = self.request_pay("single").get_json()["orderId"]
+        self.assertEqual(self.feedback(order_id).get_data(as_text=True), "SUCCESS")
+        status = self.client.get("/api/payapp/status?order_id=" + order_id)
+        self.assertEqual(status.get_json()["amount"], 1000)
+        cookies = "; ".join(status.headers.getlist("Set-Cookie"))
+        self.assertIn(safecheck.WELCOME_COOKIE, cookies)
+
+        cfg = self.client.get("/api/config").get_json()
+        self.assertFalse(cfg["firstPurchaseEligible"])
+        self.assertEqual(cfg["singlePrice"], 1900)
+
+        second = self.request_pay("single").get_json()
+        self.assertEqual(second["amount"], 1900)
+        self.assertFalse(second["welcomePrice"])
+        self.assertEqual(self.payapp["payapp_calls"][-1]["price"], "1900")
+
+    def test_forged_welcome_cookie_is_ignored(self):
+        forged = safecheck._b64e(jsonlib.dumps({"typ": "welcome", "exp": 9999999999}).encode()) + ".deadbeef"
+        r = self.client.get("/api/config", headers={"Cookie": safecheck.WELCOME_COOKIE + "=" + forged})
+        self.assertTrue(r.get_json()["firstPurchaseEligible"])
+        self.assertEqual(r.get_json()["singlePrice"], 1000)
+
+    def test_same_phone_does_not_get_welcome_price_twice(self):
+        order_id = self.request_pay("single").get_json()["orderId"]
+        self.feedback(order_id)
+        self.client.get("/api/payapp/status?order_id=" + order_id)
+
+        fresh = safecheck.app.test_client()  # 쿠키를 지운 새 브라우저
+        again = fresh.post("/api/payapp/request", json={"plan": "single", "phone": "010-1234-5678"}).get_json()
+        self.assertEqual(again["amount"], 1900)
+        other = fresh.post("/api/payapp/request", json={"plan": "single", "phone": "010-2222-3333"}).get_json()
+        self.assertEqual(other["amount"], 1000)  # 처음 보는 번호는 아직 첫 구매 대상
+
+    def test_pass30_purchase_also_uses_up_the_welcome_price(self):
+        order_id = self.request_pay("pass30").get_json()["orderId"]
+        self.assertEqual(safecheck.get_order(order_id)["amount"], 6900)
+        self.feedback(order_id)
+        self.client.get("/api/payapp/status?order_id=" + order_id)
+        self.assertEqual(self.client.get("/api/config").get_json()["singlePrice"], 1900)
+
+    def test_feedback_rejects_amounts_outside_the_current_price_table(self):
+        order_id = self.request_pay("single").get_json()["orderId"]
+        self.assertEqual(self.feedback(order_id, price=3900).get_data(as_text=True), "SUCCESS")
+        self.assertEqual(safecheck.get_order(order_id)["status"], "amount_mismatch")
+
+        order_id2 = self.request_pay("single").get_json()["orderId"]
+        self.assertEqual(self.feedback(order_id2, price=1900).get_data(as_text=True), "SUCCESS")
+        self.assertEqual(safecheck.get_order(order_id2)["status"], "amount_mismatch")
+
+        order_id3 = self.request_pay("pass30").get_json()["orderId"]
+        self.assertEqual(self.feedback(order_id3, price=4900).get_data(as_text=True), "SUCCESS")
+        self.assertEqual(safecheck.get_order(order_id3)["status"], "amount_mismatch")
+
+    def test_legacy_order_with_old_price_is_not_accepted(self):
+        order_id = "SC20261215000000-single-legacy1"
+        safecheck.create_order(order_id, "single", 3900, "01012345678")
+        self.assertEqual(self.feedback(order_id, price=3900).get_data(as_text=True), "SUCCESS")
+        self.assertEqual(safecheck.get_order(order_id)["status"], "amount_mismatch")
+
+    def test_welcome_order_records_price_and_stays_single_credit(self):
+        order_id, status = self.pay_and_complete("single")
+        data = status.get_json()
+        self.assertEqual(data["amount"], 1000)
+        self.assertTrue(data["welcomePrice"])
+        self.assertEqual(data["pass"]["credits"], 1)
+        full = self.analyze(passToken=data["token"])
+        self.assertEqual(full.get_json()["access"], "full")
+        self.assertEqual(safecheck.get_order(order_id)["status"], "used")
+
+    def test_page_shows_new_prices(self):
+        html = self.client.get("/").get_data(as_text=True)
+        for token in [
+            "1,000",
+            "1,900",
+            "6,900",
+            "첫 1회 특가",
+            'id="singlePriceValue"',
+            'id="paywallPriceNote"',
+            'id="sheetPassNote"',
+        ]:
+            self.assertIn(token, html)
+        for token in ["3,900", "4,900", "3900", "4900"]:
+            self.assertNotIn(token, html)
+
+
+class ModeTests(SafeCheckHelpers, unittest.TestCase):
+    """5가지 판독 모드: 스미싱 / 중고·부업 / 부동산·전월세 / 계약서 / 공문서·고지서."""
+
+    MODES = ["smishing", "trade", "realestate", "contract", "official"]
+
+    def analyze_mode(self, mode, text="확인 부탁드립니다"):
+        client = safecheck.app.test_client()  # 모드마다 무료 맛보기를 새로 쓰기 위해 새 클라이언트
+        return client.post("/api/analyze", json={"mode": mode, "text": text})
+
+    def last_prompt(self):
+        call = self.payapp["openai_calls"][-1]
+        return call["messages"][0]["content"][0]["text"]
+
+    def test_all_five_modes_return_preview(self):
+        for mode in self.MODES:
+            r = self.analyze_mode(mode)
+            self.assertEqual(r.status_code, 200, mode)
+            self.assertEqual(r.get_json()["access"], "preview", mode)
+
+    def test_each_mode_sends_its_own_prompt(self):
+        expected = {
+            "smishing": "스미싱",
+            "trade": "중고거래",
+            "realestate": "등기부등본",
+            "contract": "계약서",
+            "official": "고지서",
+        }
+        prompts = {}
+        for mode, keyword in expected.items():
+            self.analyze_mode(mode)
+            prompts[mode] = self.last_prompt()
+            self.assertIn(keyword, prompts[mode], mode)
+        self.assertEqual(len(set(prompts.values())), len(self.MODES))
+
+    def test_trade_prompt_covers_safe_payment_and_side_job_scams(self):
+        self.analyze_mode("trade", "당근에서 안전결제 링크를 보냈어요")
+        prompt = self.last_prompt()
+        for token in ["안전결제", "선입금", "송금증", "팀미션", "리뷰 알바", "먹튀"]:
+            self.assertIn(token, prompt)
+
+    def test_quote_is_treated_as_trade(self):
+        r = self.analyze_mode("quote", "당근에서 안전결제 링크를 보냈어요")
+        self.assertEqual(r.status_code, 200)
+        prompt = self.last_prompt()
+        self.assertIn("안전결제", prompt)
+        self.assertIn("중고거래", prompt)
+
+    def test_unknown_mode_falls_back_to_smishing(self):
+        r = self.analyze_mode("bundle", "이상한 문자가 왔어요")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("스미싱", self.last_prompt())
+
+    def test_page_offers_five_mode_chips(self):
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('class="mode-chips"', html)
+        self.assertEqual(html.count('data-mode="'), 5)
+        for mode in self.MODES:
+            self.assertIn('data-mode="' + mode + '"', html)
+        for label in ["스미싱", "중고·부업", "부동산·전월세", "계약서", "공문서·고지서"]:
+            self.assertIn(label, html)
+        self.assertNotIn("견적서", html)
+        for placeholder in ["가짜 안전결제 링크", "등기부등본·전월세", "법원·검찰·과태료"]:
+            self.assertIn(placeholder, html)
 
 
 try:

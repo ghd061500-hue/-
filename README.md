@@ -1,6 +1,7 @@
 # 세이프체크 (SafeCheck) — 유료 판독 웹 서비스
 
-문자 캡처 · 견적서 · 계약서 사진과 **PDF 파일**을 AI가 읽고 스미싱 / 바가지 / 독소조항 위험을 판정하는 웹 서비스.
+문자 캡처 · 중고거래 대화 · 등기부등본 · 공문서 · 계약서 사진과 **PDF 파일**을 AI가 읽고
+스미싱 / 중고거래·부업 사기 / 전월세 위험 / 공문서 사칭 / 독소조항 위험을 판정하는 웹 서비스.
 무료 맛보기 1회 후 유료 이용권으로 정밀 리포트를 여는 **수익화 구조**가 서버에 구현되어 있다.
 결제는 **페이앱(PayApp) REST API v2**로 연동되어 있다.
 
@@ -9,8 +10,28 @@
 | 구분 | 가격 | 내용 |
 | --- | --- | --- |
 | 무료 맛보기 (1회) | 0원 | 위험도 · 점수 + 2줄 요약만 공개. 세부 근거/조치안은 잠금 |
-| 1회 정밀 판독 리포트 (`single`) | 3,900원 | 사진 1건 전체 분석(항목별 근거 · 수정 권고안 · 링크/QR 판독 · 다음 단계). 구매일로부터 30일 내 사용 |
-| 가족 안심 패스 (`pass30`) | 4,900원 | 30일간 무제한 판독 |
+| 1회 정밀 판독 리포트 (`single`) | **첫 구매 1,000원** / 이후 **1,900원** | 사진·PDF 1건 전체 분석(항목별 근거 · 수정 권고안 · 링크/도메인 판독 · 다음 단계). 구매일로부터 30일 내 사용 |
+| 가족 안심 패스 (`pass30`) | 6,900원 | 30일간 5가지 판독 무제한 |
+
+- 첫 정밀 리포트 특가(1,000원, 페이앱 최소 결제 금액)는 **유료 결제 이력이 없는 이용자**에게 한 번만 적용된다.
+  판정은 서버에서만 한다: ① 서명 쿠키 `sc_used_welcome`(HMAC) ② 주문 DB에서 같은 휴대폰 번호로 `paid`/`used` 주문이 있는지.
+  쿠키를 지우고 다시 시도해도 같은 번호의 결제 기록이 남아 있으면 1,900원이 청구된다.
+- 금액은 클라이언트가 보내는 값이 아니라 서버가 정한다. `/api/config`가 `firstPurchaseEligible`, `singlePrice`(1000|1900)를 내려 주고,
+  `/api/payapp/request`가 그 상태로 1,000/1,900/6,900원 중 하나를 골라 주문에 기록한다.
+  `/api/payapp/feedback`은 웹노티 금액이 주문 금액과 같고 그 금액이 **현재 요금표 안에 있을 때만** 승인한다(3,900원 같은 옛 금액은 거절).
+
+## 판독 모드 (5종)
+
+| 키 | 탭 이름 | 대상 | 프롬프트가 집중해서 보는 것 |
+| --- | --- | --- | --- |
+| `smishing` | 스미싱 | 문자·카톡·악성 링크 | 발신자 사칭, 링크 도메인 변조·단축 URL, 송금·앱 설치 유도 |
+| `trade` | 중고·부업 | 당근·번개장터·중고나라, 인스타 DM·텔레그램 | 가짜 안전결제 링크, 선입금·예약금, 위조 송금증·사업자등록증, 팀미션·리뷰 알바·먹튀 쇼핑몰 |
+| `realestate` | 부동산·전월세 | 등기부등본·건축물대장·임대차 계약서 | 근저당·가압류·신탁등기, 임대인 불일치, 채권최고액 비율, 특약 독소조항, 전입신고·확정일자·보증금 반환보증 |
+| `contract` | 계약서 | 근로·프리랜서·용역·합의서 | 일방 해지권, 과도한 위약금, 책임 전가, 자동 갱신, 관할법원·경업금지 |
+| `official` | 공문서·고지서 | 법원·검찰·경찰 출석요구서, 과태료·세금·건강보험 고지 | 직인·문서번호 형식, `.go.kr` 사칭 도메인·QR, 계좌 입금 요구, 즉시 압박 표현 |
+
+`mode`를 비우거나 모르는 값을 보내면 `smishing`으로 처리한다. 예전 화면·링크가 보내는 `quote`(견적서)는
+`trade`의 별칭(`MODE_ALIASES`)으로 남겨 두어 같은 판독을 받는다.
 
 - 무료 맛보기 기록은 HMAC 서명 쿠키(`sc_trial`)로 관리되어 값 위조가 불가능하다.
 - 이용권은 HMAC 서명 토큰(`PASS_SIGNING_SECRET` 기반)으로 발급되어 `sc_pass` HttpOnly 쿠키와 JSON `token` 두 곳으로 전달된다.
@@ -37,12 +58,12 @@
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET | `/api/config` | `payappConfigured`, `aiConfigured`, `trialAvailable`, `pass`, 가격표 |
+| GET | `/api/config` | `payappConfigured`, `aiConfigured`, `trialAvailable`, `firstPurchaseEligible`, `singlePrice`, `pass`, 가격표(`pricing`) |
 | GET | `/api/pass` | 현재 이용권 상태(플랜 · 남은 크레딧 · 만료일) |
-| POST | `/api/analyze` | 판독. `{mode, text, image?, pdf?, passToken?, scanId?}` — `image`는 base64/data URL 사진, `pdf`는 base64/data URL PDF(또는 multipart `pdf` 파일). 무료면 `access: "preview"`(요약만), 이용권 있으면 `access: "full"`. 무료 소진 시 HTTP 402 |
-| POST | `/api/payapp/request` | `{plan: "single"\|"pass30", phone: "010..."}` → `{ok, orderId, payUrl, amount}` |
+| POST | `/api/analyze` | 판독. `{mode, text, image?, pdf?, passToken?, scanId?}` — `mode`는 위 5종 중 하나, `image`는 base64/data URL 사진, `pdf`는 base64/data URL PDF(또는 multipart `pdf` 파일). 무료면 `access: "preview"`(요약만), 이용권 있으면 `access: "full"`. 무료 소진 시 HTTP 402 |
+| POST | `/api/payapp/request` | `{plan: "single"\|"pass30", phone: "010..."}` → `{ok, orderId, payUrl, amount, originalAmount, welcomePrice}` (금액은 서버가 결정) |
 | POST | `/api/payapp/feedback` | 페이앱 웹노티. 서명·금액 검증 후 주문 상태 반영, 항상 `SUCCESS`/`FAIL` 평문 응답 |
-| GET | `/api/payapp/status?order_id=...` | 주문 상태 확인. `paid`면 `sc_pass` 쿠키 + `token` 발급, 미결제면 `{ok, paid:false}` |
+| GET | `/api/payapp/status?order_id=...` | 주문 상태 확인. `paid`면 `sc_pass` 쿠키 + `token` 발급(첫 결제면 `sc_used_welcome`도 함께 발급), 미결제면 `{ok, paid:false}` |
 | GET | `/api/health` | 헬스 체크 |
 
 ## PDF 판독
