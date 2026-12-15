@@ -262,6 +262,73 @@
   }
   .hero-chips svg { width: 13px; height: 13px; color: #7BEDDD; }
 
+  /* 히어로 리포트 목업 — 넓은 화면에서만 */
+  .hero-art { display: none; }
+  @media (min-width: 1024px) {
+    .hero { padding-right: 286px; }
+    .hero h1, .hero p { max-width: 520px; }
+    .hero-art {
+      display: block;
+      position: absolute;
+      right: 26px;
+      top: 50%;
+      width: 244px;
+      transform: translateY(-50%) rotate(-2deg);
+      opacity: .96;
+    }
+  }
+  .art-card {
+    border-radius: 18px;
+    padding: 14px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .03));
+    border: 1px solid rgba(255, 255, 255, .14);
+    box-shadow: 0 26px 50px -28px rgba(0, 0, 0, .95), inset 0 1px 0 rgba(255, 255, 255, .12);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+  .art-head {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 8.5px; font-weight: 800; letter-spacing: .13em;
+    color: rgba(143, 232, 219, .82);
+    margin-bottom: 12px;
+  }
+  .art-head::before {
+    content: ''; width: 5px; height: 5px; border-radius: 50%;
+    background: #3FE0CC; box-shadow: 0 0 8px rgba(63, 224, 204, .9);
+  }
+  .art-body { display: flex; align-items: center; gap: 13px; }
+  .art-ring {
+    position: relative;
+    width: 72px; height: 72px;
+    flex: 0 0 auto;
+    border-radius: 50%;
+    background: conic-gradient(#FF8A7A 0deg, #EF5A4C 309deg, rgba(255, 255, 255, .12) 309deg, rgba(255, 255, 255, .12) 360deg);
+    display: grid; place-items: center;
+  }
+  .art-ring::after {
+    content: ''; position: absolute; inset: 7px; border-radius: 50%;
+    background: #0D1826;
+  }
+  .art-ring b {
+    position: relative; z-index: 1;
+    font-size: 22px; font-weight: 800; letter-spacing: -.05em; color: #F3F8FD;
+    font-variant-numeric: tabular-nums;
+  }
+  .art-copy { display: flex; flex-direction: column; gap: 7px; flex: 1; }
+  .art-line { display: block; height: 6px; border-radius: 4px; background: rgba(226, 238, 249, .30); }
+  .art-line.l1 { width: 92%; height: 8px; background: rgba(226, 238, 249, .55); }
+  .art-line.l2 { width: 78%; }
+  .art-line.l3 { width: 58%; }
+  .art-foot { display: flex; align-items: center; gap: 5px; margin-top: 13px; }
+  .art-foot i {
+    display: block; height: 18px; border-radius: 999px;
+    background: rgba(63, 224, 204, .16);
+    border: 1px solid rgba(63, 224, 204, .3);
+  }
+  .art-foot i:nth-child(1) { width: 62px; }
+  .art-foot i:nth-child(2) { width: 42px; }
+  .art-foot i:nth-child(3) { width: 52px; }
+
   /* ---------------------------------------------------------- 알림 */
   .notice {
     display: none;
@@ -1352,6 +1419,20 @@
       <span><svg aria-hidden="true"><use href="#i-shield"/></svg>스미싱·바가지·독소조항</span>
       <span><svg aria-hidden="true"><use href="#i-lock"/></svg>파일은 판독 후 보관하지 않음</span>
       <span><svg aria-hidden="true"><use href="#i-bolt"/></svg>첫 1회 무료</span>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="art-card">
+        <div class="art-head">SAFETY REPORT</div>
+        <div class="art-body">
+          <div class="art-ring"><b>86</b></div>
+          <div class="art-copy">
+            <i class="art-line l1"></i>
+            <i class="art-line l2"></i>
+            <i class="art-line l3"></i>
+          </div>
+        </div>
+        <div class="art-foot"><i></i><i></i><i></i></div>
+      </div>
     </div>
   </section>
 
