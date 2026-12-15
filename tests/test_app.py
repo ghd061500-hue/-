@@ -4,7 +4,9 @@
 OpenAI / 페이앱 호출은 모두 가짜 응답으로 대체한다.
 """
 
+import base64
 import hashlib
+import io
 import json as jsonlib
 import os
 import shutil
@@ -57,10 +59,11 @@ class FakeResp:
 def make_post(payapp_responses=None, openai_payload=None):
     """OpenAI·페이앱 응답을 흉내내는 requests.post 대역."""
     responses = list(payapp_responses or [PAYAPP_OK])
-    state = {"payapp_calls": []}
+    state = {"payapp_calls": [], "openai_calls": []}
 
     def fake_post(url, headers=None, json=None, data=None, timeout=None, **kwargs):
         if "openai.com" in url:
+            state["openai_calls"].append(jsonlib.loads(jsonlib.dumps(json, ensure_ascii=False)))
             content = jsonlib.dumps(openai_payload or AI_RESULT, ensure_ascii=False)
             return FakeResp(200, payload={"choices": [{"message": {"content": content}}]})
         if "api.payapp.kr" in url:
@@ -72,7 +75,9 @@ def make_post(payapp_responses=None, openai_payload=None):
     return fake_post, state
 
 
-class SafeCheckTestCase(unittest.TestCase):
+class SafeCheckHelpers:
+    """테스트 공통 준비(환경변수·가짜 HTTP·클라이언트)와 헬퍼. 테스트 케이스가 아니다."""
+
     def setUp(self):
         self.tmpdir = tempfile.mkdtemp(prefix="safecheck-test-")
         self.db_file = os.path.join(self.tmpdir, "payapp.db")
@@ -145,6 +150,9 @@ class SafeCheckTestCase(unittest.TestCase):
         return order_id, self.client.get("/api/payapp/status?order_id=" + order_id)
 
     # ------------------------------------------------------------ 설정
+class SafeCheckTestCase(SafeCheckHelpers, unittest.TestCase):
+    """결제(페이앱)·잠금 구조·화면·SEO 테스트."""
+
     def test_config_reports_payapp(self):
         data = self.client.get("/api/config").get_json()
         self.assertTrue(data["payappConfigured"])
@@ -511,8 +519,32 @@ class SafeCheckTestCase(unittest.TestCase):
 
     def test_footer_business_info_present(self):
         html = self.client.get("/").get_data(as_text=True)
-        for token in ["네이키드진", "155-23-01782", "홍여진", "서울 광진구 아차산로40길 40 202호", "010-2063-1314", "h_yz1314@naver.com", "재발급 신청 중"]:
+        for token in [
+            "네이키드진컴퍼니",
+            "155-23-01782",
+            "홍여진",
+            "서울특별시 광진구 아차산로40길 40, 2층 202호 (자양동)",
+            "이메일 문의 (h_yz1314@naver.com)",
+            "h_yz1314@naver.com",
+            "호스팅 제공:",
+            "Render",
+            "통신판매업신고",
+            "제 2025-서울광진-1204 호",
+        ]:
             self.assertIn(token, html)
+        self.assertNotIn("재발급 신청 중", html)
+        self.assertNotIn("010-2063-1314", html)
+
+    def test_report_shows_legal_disclaimer(self):
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("변호사법 등에 따른 법률 자문이나 공인 감정이 아닙니다", html)
+        self.assertIn("최종 법적·재무적 결정 전 전문가의 확인을 권장합니다", html)
+        self.assertIn('id="resDisclaimer"', html)
+
+    def test_payment_modal_warns_refund_limit(self):
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn("디지털 콘텐츠 특성상 리포트 열람 시 환불이 제한될 수 있습니다.", html)
+        self.assertIn("호스팅 제공:", html)
 
     def test_health(self):
         self.assertTrue(self.client.get("/api/health").get_json()["ok"])
@@ -559,6 +591,224 @@ class SafeCheckTestCase(unittest.TestCase):
             self.assertIn(token, html)
         head = html.split("</head>")[0]
         self.assertIn('property="og:url"', head)
+
+
+try:
+    import pymupdf as _pdfmod
+except ImportError:  # pragma: no cover
+    try:
+        import fitz as _pdfmod
+    except ImportError:
+        _pdfmod = None
+
+PDF_LIB_READY = _pdfmod is not None
+
+
+def make_pdf(*page_texts, font="korea"):
+    """글자가 들어간 최소 PDF를 만든다(테스트용)."""
+    doc = _pdfmod.open()
+    for text in page_texts:
+        page = doc.new_page()
+        if text:
+            page.insert_text((72, 72), text, fontsize=12, fontname=font)
+    return doc.tobytes()
+
+
+def make_scanned_pdf():
+    """글자 없이 그림만 있는 페이지(=스캔 PDF 흉내)."""
+    doc = _pdfmod.open()
+    page = doc.new_page()
+    pix = _pdfmod.Pixmap(_pdfmod.csRGB, _pdfmod.IRect(0, 0, 240, 240), 0)
+    pix.set_rect(pix.irect, (250, 250, 250))
+    page.insert_image(_pdfmod.Rect(60, 60, 320, 320), stream=pix.tobytes("png"))
+    return doc.tobytes()
+
+
+def make_locked_pdf():
+    doc = _pdfmod.open()
+    doc.new_page().insert_text((72, 72), "locked contract 2025")
+    return doc.tobytes(encryption=_pdfmod.PDF_ENCRYPT_AES_256, owner_pw="owner", user_pw="1122")
+
+
+@unittest.skipUnless(PDF_LIB_READY, "PyMuPDF가 필요합니다")
+class PdfAnalyzeTests(SafeCheckHelpers, unittest.TestCase):
+    """PDF 업로드 · 판독 (텍스트 추출 + 페이지 이미지 렌더링 + 오류 안내)."""
+
+    def pdf_data_url(self, pdf_bytes, mime="application/pdf"):
+        return "data:" + mime + ";base64," + base64.b64encode(pdf_bytes).decode("ascii")
+
+    def post_pdf(self, pdf_bytes=None, **extra):
+        body = {"mode": "quote", "text": ""}
+        if pdf_bytes is not None:
+            body["pdf"] = self.pdf_data_url(pdf_bytes)
+        body.update(extra)
+        return self.client.post("/api/analyze", json=body)
+
+    def last_prompt(self):
+        call = self.payapp["openai_calls"][-1]
+        content = call["messages"][0]["content"]
+        texts = [part["text"] for part in content if part.get("type") == "text"]
+        images = [part["image_url"]["url"] for part in content if part.get("type") == "image_url"]
+        return ("\n".join(texts), images, call)
+
+    # ---------------------------------------------------------- 정상 판독
+    def test_pdf_text_and_page_image_are_sent_to_ai(self):
+        pdf = make_pdf("인테리어 견적서 총액 1,000,000원")
+        r = self.post_pdf(pdf)
+        self.assertEqual(r.status_code, 200)
+        data = r.get_json()
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["access"], "preview")
+        self.assertTrue(data["preview"]["scanId"])
+        self.assertIn("sc_trial", r.headers.get("Set-Cookie", ""))
+
+        prompt, images, call = self.last_prompt()
+        self.assertEqual(call["model"], "gpt-4o-mini")
+        self.assertIn("1,000,000", prompt)
+        self.assertIn("[1페이지]", prompt)
+        self.assertIn("PDF 전체 1페이지", prompt)
+        self.assertEqual(len(images), 1)
+        self.assertTrue(images[0].startswith("data:image/jpeg;base64,"))
+        self.assertEqual(call["messages"][0]["content"][1]["image_url"]["detail"], "high")
+
+    def test_pdf_text_is_combined_with_typed_text(self):
+        pdf = make_pdf("계약서 제3조 위약금 30%")
+        r = self.post_pdf(pdf, mode="contract", text="추가로 확인할 조항: 자동 갱신")
+        self.assertEqual(r.status_code, 200)
+        prompt, _, _ = self.last_prompt()
+        self.assertIn("자동 갱신", prompt)
+        self.assertIn("위약금 30%", prompt)
+
+    def test_scanned_pdf_is_rendered_for_vision(self):
+        pdf = make_scanned_pdf()
+        r = self.post_pdf(pdf)
+        self.assertEqual(r.status_code, 200)
+        prompt, images, _ = self.last_prompt()
+        self.assertEqual(len(images), 1)
+        self.assertIn("스캔 페이지", prompt)
+        self.assertNotIn("[입력 텍스트]", prompt)
+
+    def test_only_first_pages_are_rendered_but_all_text_is_read(self):
+        pdf = make_pdf(*[f"계약서 {i}페이지 조항 내용입니다" for i in range(1, 6)])
+        r = self.post_pdf(pdf, mode="contract")
+        self.assertEqual(r.status_code, 200)
+        prompt, images, _ = self.last_prompt()
+        self.assertEqual(len(images), safecheck.PDF_RENDER_PAGES)
+        self.assertIn("앞 3페이지", prompt)
+        self.assertIn("[5페이지]", prompt)
+
+    def test_pdf_with_pass_returns_full_report(self):
+        pdf = make_pdf("견적서 항목별 금액 500,000 / 500,000")
+        token = safecheck.sign_token(safecheck.pass_payload("pass30"))
+        r = self.post_pdf(pdf, passToken=token)
+        self.assertEqual(r.status_code, 200)
+        body = r.get_json()
+        self.assertEqual(body["access"], "full")
+        self.assertEqual(body["result"]["details"]["items"][0]["title"], "링크 도메인")
+
+    def test_raw_base64_pdf_without_data_prefix_is_accepted(self):
+        pdf = make_pdf("합계 250,000원")
+        r = self.client.post(
+            "/api/analyze", json={"mode": "quote", "pdf": base64.b64encode(pdf).decode("ascii")}
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.get_json()["ok"])
+
+    def test_multipart_pdf_upload_works(self):
+        pdf = make_pdf("방염 출력 원단 단가 12,000원")
+        r = self.client.post(
+            "/api/analyze",
+            data={"mode": "quote", "pdf": (io.BytesIO(pdf), "견적서.pdf")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(r.status_code, 200)
+        prompt, images, _ = self.last_prompt()
+        self.assertIn("방염 출력 원단", prompt)
+        self.assertEqual(len(images), 1)
+
+    def test_image_upload_still_works_as_before(self):
+        r = self.client.post(
+            "/api/analyze", json={"mode": "smishing", "image": base64.b64encode(b"fakejpg").decode()}
+        )
+        self.assertEqual(r.status_code, 200)
+        _, images, _ = self.last_prompt()
+        self.assertEqual(len(images), 1)
+        self.assertTrue(images[0].startswith("data:image/jpeg;base64,"))
+
+    # ---------------------------------------------------------- 오류 안내
+    def test_pdf_too_large_returns_friendly_error(self):
+        pdf = make_pdf("큰 파일 흉내")
+        with mock.patch.object(safecheck, "PDF_MAX_BYTES", 200):
+            r = self.post_pdf(pdf)
+        self.assertEqual(r.status_code, 413)
+        body = r.get_json()
+        self.assertEqual(body["code"], "pdf_too_large")
+        self.assertIn("너무 커요", body["error"])
+        self.assertEqual(self.payapp["openai_calls"], [])
+
+    def test_pdf_too_many_pages_returns_friendly_error(self):
+        pdf = make_pdf("1페이지", "2페이지", "3페이지")
+        with mock.patch.object(safecheck, "PDF_MAX_PAGES", 2):
+            r = self.post_pdf(pdf)
+        self.assertEqual(r.status_code, 400)
+        body = r.get_json()
+        self.assertEqual(body["code"], "pdf_too_many_pages")
+        self.assertIn("최대 2페이지", body["error"])
+        self.assertEqual(self.payapp["openai_calls"], [])
+
+    def test_locked_pdf_returns_friendly_error(self):
+        r = self.post_pdf(make_locked_pdf())
+        self.assertEqual(r.status_code, 400)
+        body = r.get_json()
+        self.assertEqual(body["code"], "pdf_locked")
+        self.assertIn("암호", body["error"])
+        self.assertEqual(self.payapp["openai_calls"], [])
+
+    def test_broken_pdf_returns_friendly_error_and_keeps_trial(self):
+        r = self.post_pdf(b"this is not a pdf file at all")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.get_json()["code"], "pdf_invalid")
+        self.assertNotIn("sc_trial", r.headers.get("Set-Cookie", ""))
+
+    def test_invalid_base64_pdf_returns_friendly_error(self):
+        r = self.client.post("/api/analyze", json={"mode": "quote", "pdf": "data:application/pdf;base64,@@@"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn(r.get_json()["code"], ("pdf_invalid", "pdf_empty"))
+
+    def test_empty_pdf_field_without_other_input_is_empty_input(self):
+        r = self.client.post("/api/analyze", json={"mode": "quote", "pdf": ""})
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(r.get_json()["code"], "empty_input")
+
+    def test_pdf_upload_after_trial_is_paywalled(self):
+        self.assertEqual(self.analyze().status_code, 200)  # 무료 맛보기 소진
+        r = self.post_pdf(make_pdf("두 번째 견적서"))
+        self.assertEqual(r.status_code, 402)
+        self.assertEqual(r.get_json()["code"], "payment_required")
+
+    def test_pending_pdf_scan_opens_after_purchase(self):
+        preview = self.post_pdf(make_pdf("견적서 총액 1,000,000원")).get_json()["preview"]
+        order_id = self.request_pay("single").get_json()["orderId"]
+        self.feedback(order_id)
+        token = self.client.get("/api/payapp/status?order_id=" + order_id).get_json()["token"]
+        reopened = self.client.post(
+            "/api/analyze", json={"mode": "quote", "scanId": preview["scanId"], "passToken": token}
+        )
+        self.assertEqual(reopened.get_json()["access"], "full")
+
+    # ---------------------------------------------------------- 화면 · 설정
+    def test_config_reports_pdf_limits(self):
+        data = self.client.get("/api/config").get_json()
+        self.assertTrue(data["pdf"]["supported"])
+        self.assertEqual(data["pdf"]["maxMb"], 15)
+        self.assertEqual(data["pdf"]["maxPages"], 10)
+
+    def test_page_offers_pdf_upload_and_pdf_preview(self):
+        html = self.client.get("/").get_data(as_text=True)
+        self.assertIn('accept="image/*,.pdf,application/pdf"', html)
+        self.assertIn('id="pdfChip"', html)
+        self.assertIn("사진 또는 PDF", html)
+        self.assertIn("PDF는 15MB", html)
 
 
 if __name__ == "__main__":

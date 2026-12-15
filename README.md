@@ -1,6 +1,6 @@
 # 세이프체크 (SafeCheck) — 유료 판독 웹 서비스
 
-문자 캡처 · 견적서 · 계약서 사진을 AI가 읽고 스미싱 / 바가지 / 독소조항 위험을 판정하는 웹 서비스.
+문자 캡처 · 견적서 · 계약서 사진과 **PDF 파일**을 AI가 읽고 스미싱 / 바가지 / 독소조항 위험을 판정하는 웹 서비스.
 무료 맛보기 1회 후 유료 이용권으로 정밀 리포트를 여는 **수익화 구조**가 서버에 구현되어 있다.
 결제는 **페이앱(PayApp) REST API v2**로 연동되어 있다.
 
@@ -39,17 +39,27 @@
 | --- | --- | --- |
 | GET | `/api/config` | `payappConfigured`, `aiConfigured`, `trialAvailable`, `pass`, 가격표 |
 | GET | `/api/pass` | 현재 이용권 상태(플랜 · 남은 크레딧 · 만료일) |
-| POST | `/api/analyze` | 판독. 무료면 `access: "preview"`(요약만), 이용권 있으면 `access: "full"`. 무료 소진 시 HTTP 402 |
+| POST | `/api/analyze` | 판독. `{mode, text, image?, pdf?, passToken?, scanId?}` — `image`는 base64/data URL 사진, `pdf`는 base64/data URL PDF(또는 multipart `pdf` 파일). 무료면 `access: "preview"`(요약만), 이용권 있으면 `access: "full"`. 무료 소진 시 HTTP 402 |
 | POST | `/api/payapp/request` | `{plan: "single"\|"pass30", phone: "010..."}` → `{ok, orderId, payUrl, amount}` |
 | POST | `/api/payapp/feedback` | 페이앱 웹노티. 서명·금액 검증 후 주문 상태 반영, 항상 `SUCCESS`/`FAIL` 평문 응답 |
 | GET | `/api/payapp/status?order_id=...` | 주문 상태 확인. `paid`면 `sc_pass` 쿠키 + `token` 발급, 미결제면 `{ok, paid:false}` |
 | GET | `/api/health` | 헬스 체크 |
 
+## PDF 판독
+
+- 업로드: 프론트가 PDF를 base64 data URL로 `pdf` 필드에 담아 기존 JSON 방식 그대로 보낸다(파일 첨부 테스트용 multipart `pdf`도 받는다).
+- 처리(`extract_pdf`): PyMuPDF로 전체 페이지 텍스트를 추출하고, 앞 3페이지는 144dpi JPEG로 렌더링해 Vision 모델에 함께 넘긴다.
+  그래서 글자 PDF와 스캔 PDF(글자 없이 그림만 있는 경우) 모두 같은 경로로 판독된다. 표·금액·조항 배치는 이미지가, 나머지 페이지는 추출 텍스트가 근거가 된다.
+- 제한: PDF 15MB, 10페이지, 추출 텍스트 12,000자, 렌더링 3페이지. 요청 본문 한도는 26MB(`MAX_CONTENT_LENGTH`).
+- 오류는 한국어 안내로 돌려준다: `pdf_too_large`(413), `pdf_too_many_pages`, `pdf_locked`(암호 걸린 PDF), `pdf_invalid`(손상·PDF 아님),
+  `pdf_empty`(빈 파일·읽을 내용 없음), `pdf_unreadable`, `pdf_unavailable`(PyMuPDF 미설치). 판독 실패 시 무료 맛보기 쿠키는 소모되지 않는다.
+- 설정은 `/api/config`의 `pdf: {supported, maxMb, maxPages, renderPages}`로도 확인할 수 있다.
+
 ## 환경변수
 
 | 변수 | 필수 | 설명 |
 | --- | --- | --- |
-| `OPENAI_API_KEY` | ✅ | 사진·문자 판독(gpt-4o-mini Vision) |
+| `OPENAI_API_KEY` | ✅ | 사진·PDF·문자 판독(gpt-4o-mini Vision) |
 | `PAYAPP_USERID` | 결제 시 | 페이앱 가맹점 아이디 (기본값 `nakedjean`) |
 | `PAYAPP_LINKKEY` | 결제 시 | 페이앱 연동 KEY (웹노티 검증) |
 | `PAYAPP_LINKVAL` | 결제 시 | 페이앱 연동 VALUE (웹노티 검증) |
@@ -79,9 +89,12 @@ python3 -m unittest discover -s tests -v
 
 OpenAI·페이앱 호출은 모두 가짜 응답으로 대체해 결제 요청 파라미터, 웹노티 해시·금액 위변조 거절,
 상태 조회 쿠키 발급, 1회권 중복 발급 차단, 무료 맛보기 제한, 위조 토큰 거절 등을 검증한다.
+PDF는 테스트 안에서 실제 최소 PDF를 만들어(글자 PDF · 스캔 이미지 PDF · 암호 걸린 PDF) 텍스트 추출·페이지 렌더링·
+오류 안내(용량/페이지/암호/손상)·multipart 업로드까지 확인한다.
 
 ## 사업자 정보
 
-상호명 네이키드진 · 사업자등록번호 155-23-01782 · 대표자 홍여진
-서울 광진구 아차산로40길 40 202호 · 고객센터 010-2063-1314 · h_yz1314@naver.com
-통신판매업신고: 재발급 신청 중
+상호명 네이키드진컴퍼니 · 사업자등록번호 155-23-01782 · 대표자 홍여진
+서울특별시 광진구 아차산로40길 40, 2층 202호 (자양동) · 고객센터 이메일 문의 (h_yz1314@naver.com)
+호스팅 제공: Render
+통신판매업신고: 제 2025-서울광진-1204 호

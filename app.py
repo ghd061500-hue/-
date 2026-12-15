@@ -6,9 +6,12 @@
 - 결제: 페이앱(PayApp) REST API v2 — payrequest로 결제창을 만들고, feedbackurl 웹노티로
   승인 결과를 받아 SQLite 주문 기록에 반영한다. 결제창 복귀 후에는 status API로 이용권을 발급한다.
 - 패스는 HMAC 서명 토큰(쿠키 + X-Pass-Token)으로 발급되어 Render가 재시작해도 유지된다.
+- 입력은 사진(base64)뿐 아니라 PDF 파일도 받는다. PDF는 텍스트를 추출하고 앞 몇 페이지를
+  그림으로 렌더링해 Vision 모델에 함께 넘긴다(스캔 PDF·표·견적서 레이아웃 대응).
 """
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -24,8 +27,22 @@ from urllib.parse import parse_qs, quote
 import requests
 from flask import Flask, jsonify, make_response, redirect, request, send_from_directory
 
+try:  # PyMuPDF 1.24+ 모듈명은 pymupdf, 예전 이름은 fitz 다.
+    import pymupdf as fitz
+    _FITZ_ERR = None
+except ImportError:  # pragma: no cover - 설치 실패해도 사진 판독은 계속 동작해야 한다
+    try:
+        import fitz  # type: ignore
+
+        _FITZ_ERR = None
+    except ImportError:
+        fitz = None
+        _FITZ_ERR = "PDF 판독 모듈(PyMuPDF)을 불러오지 못했습니다."
+
 app = Flask(__name__, static_folder="public")
-app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024  # 12MB
+# 사진은 클라이언트에서 1400px JPEG로 줄여 보내지만, PDF는 원본을 base64로 감싸 보내므로
+# 15MB PDF(≈20MB base64) + 여유분까지 받도록 늘린다. 실제 파일 크기 제한은 PDF_MAX_BYTES에서 따로 검사한다.
+app.config["MAX_CONTENT_LENGTH"] = 26 * 1024 * 1024  # 26MB
 
 DEFAULT_SIGNING_SEED = "safecheck-local-dev-signing-seed"
 
@@ -458,18 +475,226 @@ PROMPTS = {
     ),
 }
 
-MAX_TOKENS = 1600
+MAX_TOKENS = 2000
+
+# ---------------------------------------------------------------- PDF 입력
+# 제한값은 화면 안내 문구·README와 함께 맞춰 둔다.
+PDF_MAX_BYTES = 15 * 1024 * 1024
+PDF_MAX_PAGES = 10
+PDF_RENDER_PAGES = 3  # 앞 3페이지는 그림으로 렌더링해 Vision에 함께 넘긴다
+PDF_RENDER_DPI = 144
+PDF_RENDER_MAX_WIDTH = 1500
+PDF_RENDER_QUALITY = 88
+PDF_TEXT_LIMIT = 12000  # 프롬프트에 넣을 추출 텍스트 최대 글자 수
+PDF_TEXT_MIN_CHARS = 40  # 페이지당 이보다 적으면 스캔 이미지 페이지로 본다
 
 
-def build_content(mode: str, text: str, image_b64: str):
+class PdfScanError(Exception):
+    """PDF 처리 실패를 화면에 보여 줄 한국어 안내로 바꿔 전달한다."""
+
+    def __init__(self, message: str, code: str = "pdf_invalid", status: int = 400):
+        super().__init__(message)
+        self.message = message
+        self.code = code
+        self.status = status
+
+
+def decode_pdf_payload(value: str) -> bytes:
+    """data URL(data:application/pdf;base64,...) 또는 순수 base64 문자열 → bytes."""
+    raw = str(value or "").strip()
+    if not raw:
+        return b""
+    if raw.startswith("data:"):
+        comma = raw.find(",")
+        if comma == -1:
+            raise PdfScanError("PDF 파일을 읽지 못했어요. 파일을 다시 선택해 주세요.", "pdf_invalid")
+        meta = raw[:comma].lower()
+        if ";base64" not in meta:
+            raise PdfScanError(
+                "PDF는 base64 형식으로 보내야 합니다. 파일을 다시 선택해 주세요.", "pdf_invalid"
+            )
+        raw = raw[comma + 1 :]
+    raw = re.sub(r"\s+", "", raw)
+    if not raw:
+        raise PdfScanError("PDF 파일이 비어 있어요. 다른 파일을 선택해 주세요.", "pdf_empty")
+    try:
+        decoded = base64.b64decode(raw, validate=False)
+    except (binascii.Error, ValueError):
+        raise PdfScanError("PDF 파일을 읽지 못했어요. 파일이 손상됐는지 확인하고 다시 올려 주세요.", "pdf_invalid")
+    if not decoded:
+        raise PdfScanError(
+            "PDF 파일을 읽지 못했어요. 파일이 손상됐는지 확인하고 다시 올려 주세요.", "pdf_invalid"
+        )
+    return decoded
+
+
+def _pdf_size_mb(num_bytes: int) -> str:
+    return f"{num_bytes / (1024 * 1024):.1f}MB"
+
+
+def render_page_image(page) -> str:
+    """PDF 한 페이지를 적정 해상도 JPEG(data URL)로 렌더링한다. 실패하면 빈 문자열."""
+    zoom = PDF_RENDER_DPI / 72.0
+    try:
+        width = float(page.rect.width) or 0.0
+    except Exception:
+        width = 0.0
+    if width > 0:
+        zoom = min(zoom, PDF_RENDER_MAX_WIDTH / width)
+    zoom = max(0.5, min(zoom, 3.0))
+    try:
+        pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False, colorspace=fitz.csRGB)
+    except Exception:
+        return ""
+    try:
+        data = pix.tobytes("jpg", jpg_quality=PDF_RENDER_QUALITY)
+        return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")
+    except Exception:
+        pass
+    try:
+        data = pix.tobytes("png")
+        return "data:image/png;base64," + base64.b64encode(data).decode("ascii")
+    except Exception:
+        return ""
+
+
+def extract_pdf(pdf_bytes: bytes) -> dict:
+    """PDF → {text, images, pages, rendered, scanned_pages}.
+
+    텍스트가 있는 페이지는 글자를 뽑아 프롬프트에 넣고, 앞 PDF_RENDER_PAGES 페이지는 그림으로도
+    렌더링해 Vision 모델이 표·금액·조항 배치를 직접 보게 한다. 글자가 거의 없는 스캔 PDF도
+    같은 방식(렌더링)으로 처리되므로 별도 분기 없이 동작한다.
+    """
+    if fitz is None:
+        raise PdfScanError(
+            "PDF 판독 기능을 잠시 사용할 수 없습니다. 사진으로 올려 주시거나 잠시 뒤 다시 시도해 주세요.",
+            "pdf_unavailable",
+            503,
+        )
+    if not pdf_bytes:
+        raise PdfScanError("PDF 파일이 비어 있어요. 다른 파일을 선택해 주세요.", "pdf_empty")
+    if len(pdf_bytes) > PDF_MAX_BYTES:
+        raise PdfScanError(
+            "PDF 파일이 너무 커요(" + _pdf_size_mb(len(pdf_bytes)) + "). "
+            + f"{_pdf_size_mb(PDF_MAX_BYTES)} 이하로 올려 주시거나 필요한 페이지만 나눠 올려 주세요.",
+            "pdf_too_large",
+            413,
+        )
+    if b"%PDF-" not in pdf_bytes[:1024]:
+        raise PdfScanError(
+            "PDF 파일로 보이지 않아요. 견적서·계약서 PDF인지 확인하고 다시 올려 주세요.", "pdf_invalid"
+        )
+
+    try:
+        doc = fitz.open(stream=pdf_bytes, filetype="pdf")
+    except Exception:
+        raise PdfScanError(
+            "PDF 파일을 열지 못했어요. 파일이 손상됐거나 암호가 걸려 있을 수 있어요.", "pdf_invalid"
+        )
+    try:
+        if getattr(doc, "needs_pass", False):
+            raise PdfScanError(
+                "암호가 걸린 PDF예요. 암호를 풀거나 화면을 사진으로 찍어 올려 주세요.", "pdf_locked"
+            )
+        try:
+            page_count = int(doc.page_count)
+        except Exception:
+            page_count = 0
+        if page_count <= 0:
+            raise PdfScanError("페이지가 없는 PDF예요. 다른 파일을 선택해 주세요.", "pdf_empty")
+        if page_count > PDF_MAX_PAGES:
+            raise PdfScanError(
+                f"PDF는 한 번에 최대 {PDF_MAX_PAGES}페이지까지 판독할 수 있어요(이 파일은 {page_count}페이지). "
+                "필요한 페이지만 나눠 올려 주세요.",
+                "pdf_too_many_pages",
+            )
+
+        chunks = []
+        images = []
+        scanned_pages = 0
+        for index in range(page_count):
+            try:
+                page = doc[index]
+            except Exception:
+                chunks.append("")
+                continue
+            try:
+                page_text = (page.get_text("text") or "").strip()
+            except Exception:
+                page_text = ""
+            if len(page_text) < PDF_TEXT_MIN_CHARS:
+                scanned_pages += 1
+            chunks.append(page_text)
+            if len(images) < PDF_RENDER_PAGES:
+                image = render_page_image(page)
+                if image:
+                    images.append(image)
+    except PdfScanError:
+        raise
+    except Exception:
+        raise PdfScanError(
+            "PDF 내용을 읽는 중 문제가 생겼어요. 다른 PDF로 다시 시도해 주세요.", "pdf_unreadable"
+        )
+    finally:
+        try:
+            doc.close()
+        except Exception:
+            pass
+
+    text_parts = [f"[{i + 1}페이지]\n{t}" for i, t in enumerate(chunks) if t]
+    text = "\n\n".join(text_parts).strip()
+    if len(text) > PDF_TEXT_LIMIT:
+        text = text[:PDF_TEXT_LIMIT].rstrip() + "\n… (이하 생략)"
+    if not text and not images:
+        raise PdfScanError(
+            "PDF에서 읽을 내용을 찾지 못했어요. 화면을 사진으로 찍어 올려 주세요.", "pdf_empty"
+        )
+    return {
+        "text": text,
+        "images": images,
+        "pages": page_count,
+        "rendered": len(images),
+        "scanned_pages": scanned_pages,
+    }
+
+
+def pdf_source_note(pdf: dict) -> str:
+    """모델에게 어떤 형태로 자료를 받았는지 알려 준다(추출 텍스트와 그림의 역할 구분)."""
+    pages = pdf["pages"]
+    rendered = pdf["rendered"]
+    note = f"[입력: PDF 전체 {pages}페이지 중 앞 {rendered}페이지를 이미지로 함께 받았고, 전체 페이지의 추출 텍스트를 아래에 붙였다."
+    if pdf["scanned_pages"]:
+        note += " 글자가 거의 없는 스캔 페이지가 있으니 이미지에서 직접 읽어라."
+    note += " 표·금액·조항 번호처럼 배치가 중요한 내용은 이미지에서 확인하고, 이미지에 없는 페이지는 추출 텍스트로 판단하라.]"
+    return note
+
+
+def normalize_images(images) -> list:
+    """str/list 어느 쪽으로 들어와도 data URL 문자열 목록으로 맞춘다."""
+    if not images:
+        return []
+    if isinstance(images, str):
+        images = [images]
+    out = []
+    for image in images:
+        value = str(image or "").strip()
+        if not value:
+            continue
+        if not value.startswith("data:"):
+            value = "data:image/jpeg;base64," + value
+        out.append(value)
+    return out
+
+
+def build_content(mode: str, text: str, images, source_note: str = ""):
     prompt = PROMPTS.get(mode, PROMPTS["smishing"]) + "\n" + SCHEMA_HINT
+    if source_note:
+        prompt += "\n\n" + source_note
     if text:
         prompt += f"\n\n[입력 텍스트]\n{text}"
     content = [{"type": "text", "text": prompt}]
-    if image_b64:
-        if not image_b64.startswith("data:"):
-            image_b64 = "data:image/jpeg;base64," + image_b64
-        content.append({"type": "image_url", "image_url": {"url": image_b64}})
+    for image_url in normalize_images(images):
+        content.append({"type": "image_url", "image_url": {"url": image_url, "detail": "high"}})
     return content
 
 
@@ -487,8 +712,8 @@ def parse_model_json(raw: str) -> dict:
         raise
 
 
-def run_analysis(mode: str, text: str, image_b64: str):
-    """(result, None) 또는 (None, (message, status))"""
+def run_analysis(mode: str, text: str, images=None, source_note: str = ""):
+    """(result, None) 또는 (None, (message, status)). images는 str 또는 data URL 목록."""
     if not openai_key():
         return None, ("OPENAI_API_KEY 환경변수가 설정되지 않았습니다.", 500)
     try:
@@ -501,11 +726,11 @@ def run_analysis(mode: str, text: str, image_b64: str):
             json={
                 "model": "gpt-4o-mini",
                 "response_format": {"type": "json_object"},
-                "messages": [{"role": "user", "content": build_content(mode, text, image_b64)}],
+                "messages": [{"role": "user", "content": build_content(mode, text, images, source_note)}],
                 "max_tokens": MAX_TOKENS,
                 "temperature": 0.2,
             },
-            timeout=45,
+            timeout=60,
         )
     except requests.RequestException as exc:
         return None, (f"AI 서버 연결 실패: {exc}", 502)
@@ -633,6 +858,18 @@ def health():
     return jsonify(ok=True, service="safecheck", time=int(time.time()))
 
 
+@app.errorhandler(413)
+def payload_too_large(_err):
+    return json_response(
+        {
+            "ok": False,
+            "code": "file_too_large",
+            "error": "파일이 너무 큽니다. 사진은 10MB, PDF는 15MB 이하로 올려 주세요.",
+        },
+        413,
+    )
+
+
 @app.get("/api/config")
 def config():
     return json_response(
@@ -641,6 +878,12 @@ def config():
             "payappConfigured": payapp_configured(),
             "aiConfigured": bool(openai_key()),
             "trialAvailable": not trial_used(),
+            "pdf": {
+                "maxPages": PDF_MAX_PAGES,
+                "maxMb": PDF_MAX_BYTES // (1024 * 1024),
+                "renderPages": PDF_RENDER_PAGES,
+                "supported": fitz is not None,
+            },
             "pricing": {plan: {"name": spec["name"], "amount": spec["amount"]} for plan, spec in PLANS.items()},
             "pass": pass_status(verify_token(request_pass_token())),
         }
@@ -655,15 +898,31 @@ def get_pass():
 
 @app.post("/api/analyze")
 def analyze():
-    """사진(base64)·텍스트를 판독. 무료 1회는 요약만, 패스 보유 시 정밀 리포트 전체."""
-    data = request.get_json(silent=True) or {}
+    """사진(base64)·PDF 파일·텍스트를 판독. 무료 1회는 요약만, 패스 보유 시 정밀 리포트 전체."""
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        # multipart/form-data(파일 첨부)로 들어온 경우도 받아 준다.
+        data = request.form.to_dict() if request.form else {}
     mode = data.get("mode") if data.get("mode") in PROMPTS else "smishing"
     text = (data.get("text") or "").strip()
     image_b64 = data.get("image") or ""
     scan_id = data.get("scanId") or ""
 
-    if not text and not image_b64 and not scan_id:
-        return json_response({"ok": False, "code": "empty_input", "error": "사진을 올리거나 내용을 입력해 주세요."}, 400)
+    pdf_bytes = b""
+    pdf_value = data.get("pdf") or ""
+    uploaded = request.files.get("pdf") or request.files.get("file")
+    if uploaded is not None:
+        pdf_bytes = uploaded.read(PDF_MAX_BYTES + 1)
+    elif pdf_value:
+        try:
+            pdf_bytes = decode_pdf_payload(pdf_value)
+        except PdfScanError as exc:
+            return json_response({"ok": False, "code": exc.code, "error": exc.message}, exc.status)
+
+    if not text and not image_b64 and not pdf_bytes and not scan_id:
+        return json_response(
+            {"ok": False, "code": "empty_input", "error": "사진이나 PDF 파일을 올리거나 내용을 입력해 주세요."}, 400
+        )
 
     payload = active_pass()
 
@@ -684,10 +943,14 @@ def analyze():
                     "paywall": {"reason": "trial_used" if trial_used() else "trial", "pricing": _pricing()},
                 }
             )
-        # 결제 후 돌아왔지만 임시 보관(1시간)이 지난 스캔이면 사진을 다시 받아야 한다.
-        if not text and not image_b64:
+        # 결제 후 돌아왔지만 임시 보관(1시간)이 지난 스캔이면 사진·PDF를 다시 받아야 한다.
+        if not text and not image_b64 and not pdf_bytes:
             return json_response(
-                {"ok": False, "code": "scan_expired", "error": "이전 판독 결과가 만료되었습니다. 사진을 다시 올려 주세요."},
+                {
+                    "ok": False,
+                    "code": "scan_expired",
+                    "error": "이전 판독 결과가 만료되었습니다. 사진이나 PDF를 다시 올려 주세요.",
+                },
                 410,
             )
 
@@ -703,7 +966,25 @@ def analyze():
             402,
         )
 
-    result, error = run_analysis(mode, text, image_b64)
+    # PDF는 결제 필요 여부를 확인한 뒤에 처리한다(렌더링·텍스트 추출은 비싼 작업).
+    images = [image_b64] if image_b64 else []
+    source_note = ""
+    if pdf_bytes:
+        try:
+            pdf = extract_pdf(pdf_bytes)
+        except PdfScanError as exc:
+            return json_response({"ok": False, "code": exc.code, "error": exc.message}, exc.status)
+        if pdf["text"]:
+            text = (text + "\n\n" + pdf["text"]).strip() if text else pdf["text"]
+        images.extend(pdf["images"])
+        source_note = pdf_source_note(pdf)
+
+    if not text and not images:
+        return json_response(
+            {"ok": False, "code": "empty_input", "error": "사진이나 PDF 파일을 올리거나 내용을 입력해 주세요."}, 400
+        )
+
+    result, error = run_analysis(mode, text, images, source_note)
     if error:
         message, status = error
         return json_response({"ok": False, "error": message}, status)
@@ -974,7 +1255,7 @@ def payapp_status():
     order = get_order(order_id)
     if not order:
         return json_response(
-            {"ok": False, "code": "order_not_found", "error": "주문을 찾을 수 없습니다. 고객센터(010-2063-1314)로 알려 주세요."},
+            {"ok": False, "code": "order_not_found", "error": "주문을 찾을 수 없습니다. 고객센터 이메일(h_yz1314@naver.com)로 알려 주세요."},
             404,
         )
 

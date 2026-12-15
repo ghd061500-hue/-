@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>세이프체크 | 스미싱 문자·바가지 견적서·계약서 10초 AI 위험 판독기</title>
-<meta name="description" content="스미싱 문자, 바가지 인테리어·컴퓨터 견적서, 계약서 독소조항을 사진 한 장으로 10초 안에 확인하세요. AI가 위험 신호와 근거를 짚어 주고, 첫 1회는 무료로 위험도와 요약을 보여 드립니다.">
-<meta name="keywords" content="스미싱 판독, 문자 사기 확인, 인테리어 견적서 비교, 컴퓨터 견적 검토, 계약서 독소조항 확인">
+<meta name="description" content="스미싱 문자, 바가지 인테리어·컴퓨터 견적서, 계약서 독소조항을 사진이나 PDF 파일로 10초 안에 확인하세요. AI가 위험 신호와 근거를 짚어 주고, 첫 1회는 무료로 위험도와 요약을 보여 드립니다.">
+<meta name="keywords" content="스미싱 판독, 문자 사기 확인, 인테리어 견적서 비교, 컴퓨터 견적 검토, 계약서 독소조항 확인, PDF 견적서 판독, 계약서 PDF 검토">
 <meta name="robots" content="index, follow">
 <meta name="google-site-verification" content="F5X0AvHoT5Ef74x4bdu0hHwWoTiP8x0EqnTl-UNkbmA" />
 <meta name="naver-site-verification" content="9417eb2c34f8b018f5872f71e1ce6ab67761bda2" />
@@ -13,7 +13,7 @@
 <link rel="canonical" href="https://safecheck-web.onrender.com/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="세이프체크 | 스미싱 문자·바가지 견적서·계약서 10초 AI 위험 판독기">
-<meta property="og:description" content="스미싱 문자·바가지 견적서·계약서 독소조항, 사진 한 장으로 10초 안에 위험 신호를 확인하세요. 첫 1회 무료.">
+<meta property="og:description" content="스미싱 문자·바가지 견적서·계약서 독소조항, 사진이나 PDF로 10초 안에 위험 신호를 확인하세요. 첫 1회 무료.">
 <meta property="og:url" content="https://safecheck-web.onrender.com">
 <meta property="og:site_name" content="세이프체크">
 <meta property="og:locale" content="ko_KR">
@@ -121,6 +121,19 @@
   }
   .upload-box input { display: none; }
   .preview-img { max-width: 100%; max-height: 220px; border-radius: 8px; margin-top: 10px; display: none; }
+  .pdf-chip {
+    display: none; align-items: center; gap: 10px; margin: 10px auto 0; max-width: 430px;
+    background: #FFF; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; text-align: left;
+  }
+  .pdf-chip.show { display: flex; }
+  .pdf-ico { font-size: 22px; line-height: 1; flex: 0 0 auto; }
+  .pdf-info { min-width: 0; flex: 1; }
+  .pdf-info strong { display: block; font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pdf-info em { display: block; font-style: normal; font-size: 11.5px; color: var(--ink-muted); margin-top: 2px; }
+  .pdf-clear {
+    flex: 0 0 auto; border: none; background: var(--surface-sub); color: var(--ink-muted);
+    width: 26px; height: 26px; border-radius: 50%; cursor: pointer; font-size: 13px; line-height: 1; font-family: inherit;
+  }
 
   textarea {
     width: 100%;
@@ -290,6 +303,10 @@
   .pay-field input:focus { outline: 2px solid var(--blue-soft); border-color: var(--blue); }
   .pay-msg { font-size: 12.5px; margin: 8px 0 0; min-height: 17px; color: var(--red); white-space: normal; }
   .pay-msg.ok { color: var(--green); }
+  .pay-refund-note {
+    font-size: 12px; line-height: 1.45; color: #92400E; background: var(--amber-soft);
+    border: 1px solid #FCD34D; border-radius: 8px; padding: 9px 11px; margin: 10px 0 0; text-align: left;
+  }
 
   .toast {
     position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(20px);
@@ -310,7 +327,7 @@
       <span class="pass-chip" id="passChip">이용권 확인 중…</span>
     </div>
     <h1>세이프체크 · 10초 위험 판독기</h1>
-    <p>문자 캡처 · 견적서 · 계약서 사진을 올리면 AI가 스미싱·바가지·독소조항을 즉시 분석합니다.</p>
+    <p>문자 캡처 · 견적서 · 계약서를 사진이나 PDF 파일로 올리면 AI가 스미싱·바가지·독소조항을 즉시 분석합니다.</p>
   </header>
 
   <div class="notice" id="globalNotice"></div>
@@ -322,11 +339,16 @@
   </div>
 
   <section class="card">
-    <label class="upload-box" for="photoInput">
-      <input type="file" id="photoInput" accept="image/*">
-      <strong style="color:var(--blue);">📸 사진(문자 캡처 · 견적서 · 계약서) 선택 또는 촬영</strong>
-      <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">이미지와 텍스트를 함께 넣으면 더 정확히 판독해요.</div>
+    <label class="upload-box" for="photoInput" id="uploadBox">
+      <input type="file" id="photoInput" accept="image/*,.pdf,application/pdf">
+      <strong style="color:var(--blue);">📸 사진 또는 PDF(견적서 · 계약서) 선택</strong>
+      <div style="font-size:12px; color:var(--ink-muted); margin-top:4px;">끌어다 놓아도 되고, 텍스트를 함께 넣으면 더 정확히 판독해요. PDF는 15MB · 10페이지까지.</div>
       <img id="previewImg" class="preview-img" alt="미리보기">
+      <div class="pdf-chip" id="pdfChip">
+        <span class="pdf-ico" aria-hidden="true">📄</span>
+        <span class="pdf-info"><strong id="pdfName">PDF 문서</strong><em id="pdfMeta">PDF 파일</em></span>
+        <button type="button" class="pdf-clear" id="pdfClear" aria-label="선택한 PDF 지우기">✕</button>
+      </div>
     </label>
 
     <textarea id="textInput" rows="4" placeholder="추가로 확인할 문자 내용, 링크, 계약 문구가 있다면 붙여넣어 주세요."></textarea>
@@ -383,8 +405,9 @@
       </div>
 
       <div class="report-meta" id="reportMeta"></div>
-      <p class="disclaimer">본 리포트는 AI 참고 판단이며, 법적 효력이나 최종 결정을 대신하지 않습니다. 금전·계약 관련 결정은 반드시 본인이 확인하세요.</p>
     </div>
+
+    <p class="disclaimer" id="resDisclaimer">※ 본 분석 결과는 AI를 활용한 참고용 분석이며, 변호사법 등에 따른 법률 자문이나 공인 감정이 아닙니다. 최종 법적·재무적 결정 전 전문가의 확인을 권장합니다. 본 리포트는 법적 효력이나 최종 결정을 대신하지 않습니다.</p>
   </div>
 
   <section class="card" id="pricingCard">
@@ -395,7 +418,7 @@
         <h3>1회 정밀 판독 리포트</h3>
         <div class="price">3,900원 <small>/ 1건</small></div>
         <ul>
-          <li>사진 1건 항목별 정밀 분석</li>
+          <li>사진·PDF 1건 항목별 정밀 분석</li>
           <li>독소조항·과다청구 근거와 수정 문구</li>
           <li>구매일로부터 30일 내 사용</li>
         </ul>
@@ -417,9 +440,9 @@
   </section>
 
   <footer>
-    <strong>상호명:</strong> 네이키드진 | <strong>사업자등록번호:</strong> 155-23-01782 | <strong>대표자:</strong> 홍여진<br>
-    <strong>사업장 소재지:</strong> 서울 광진구 아차산로40길 40 202호 | <strong>통신판매업신고:</strong> 재발급 신청 중<br>
-    <strong>고객센터:</strong> 010-2063-1314 | <strong>이메일:</strong> h_yz1314@naver.com<br>
+    <strong>상호명:</strong> 네이키드진컴퍼니 | <strong>사업자등록번호:</strong> 155-23-01782 | <strong>대표자:</strong> 홍여진<br>
+    <strong>사업장 소재지:</strong> 서울특별시 광진구 아차산로40길 40, 2층 202호 (자양동) | <strong>통신판매업신고:</strong> 제 2025-서울광진-1204 호<br>
+    <strong>고객센터:</strong> 이메일 문의 (h_yz1314@naver.com) | <strong>호스팅 제공:</strong> Render<br>
     <a onclick="openModal('terms')">이용약관</a> · <a onclick="openModal('privacy')">개인정보처리방침</a> · <a onclick="openModal('refund')">환불 및 취소 규정</a>
   </footer>
 </div>
@@ -451,6 +474,7 @@
       <input type="tel" id="payPhone" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-1234-5678">
     </label>
     <p class="hint" style="text-align:left; margin: 2px 0 0;">카드 · 카카오페이 · 네이버페이 · 토스페이로 결제할 수 있어요. 결제 요청 문자는 발송되지 않습니다.</p>
+    <p class="pay-refund-note">디지털 콘텐츠 특성상 리포트 열람 시 환불이 제한될 수 있습니다.</p>
     <button type="button" class="btn btn-pay" id="payGoBtn">결제창 열기</button>
     <p class="pay-msg" id="payMsg"></p>
     <button type="button" class="btn btn-alt" onclick="closePayModal()">취소</button>
@@ -463,6 +487,9 @@
   const state = {
     mode: 'smishing',
     image: '',
+    pdf: '',
+    pdfName: '',
+    pdfSize: 0,
     scanId: null,
     pass: null,
     config: null,
@@ -572,21 +599,111 @@
     };
   });
 
-  $('photoInput').onchange = (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
+  const PDF_MAX_BYTES = 15 * 1024 * 1024;
+
+  function humanSize(bytes) {
+    const n = Number(bytes) || 0;
+    const mb = n / (1024 * 1024);
+    return mb >= 1 ? mb.toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+  }
+
+  function showPdfChip() {
+    $('pdfName').textContent = state.pdfName || 'PDF 문서';
+    $('pdfMeta').textContent = 'PDF · ' + humanSize(state.pdfSize) + ' · 글자 추출 + 앞 페이지 이미지 판독';
+    $('pdfChip').classList.add('show');
+  }
+
+  function hidePdfChip() {
+    $('pdfChip').classList.remove('show');
+    $('pdfName').textContent = '';
+    $('pdfMeta').textContent = '';
+  }
+
+  function clearFile() {
+    state.image = '';
+    state.pdf = '';
+    state.pdfName = '';
+    state.pdfSize = 0;
+    state.scanId = null;
+    $('previewImg').removeAttribute('src');
+    $('previewImg').style.display = 'none';
+    hidePdfChip();
+  }
+
+  function loadImageFile(file) {
     const reader = new FileReader();
     reader.onload = async (ev) => {
       let dataUrl = ev.target.result;
       try { dataUrl = await compressImage(dataUrl, 1400, 0.82); } catch (err) { /* 원본 사용 */ }
       state.image = dataUrl;
+      state.pdf = '';
+      state.pdfName = '';
+      state.pdfSize = 0;
+      hidePdfChip();
       const img = $('previewImg');
       img.src = dataUrl;
       img.style.display = 'inline-block';
       state.scanId = null;
+      notice('');
     };
+    reader.onerror = () => notice('사진을 읽지 못했어요. 다른 파일로 다시 시도해 주세요.', 'error');
     reader.readAsDataURL(file);
+  }
+
+  function loadPdfFile(file) {
+    if (file.size > PDF_MAX_BYTES) {
+      notice('PDF가 너무 커요(' + humanSize(file.size) + '). 15MB 이하로 올려 주시거나 필요한 페이지만 나눠 올려 주세요.', 'error');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      state.pdf = String(reader.result || '');
+      state.pdfName = file.name || 'PDF 문서';
+      state.pdfSize = file.size;
+      state.image = '';
+      state.scanId = null;
+      $('previewImg').removeAttribute('src');
+      $('previewImg').style.display = 'none';
+      showPdfChip();
+      notice('PDF를 올렸어요. 아래 <b>AI 10초 정밀 판독하기</b>를 누르면 글자와 표를 함께 읽습니다.', 'ok');
+    };
+    reader.onerror = () => notice('PDF를 읽지 못했어요. 다른 파일로 다시 시도해 주세요.', 'error');
+    reader.readAsDataURL(file);
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    if (isPdf) loadPdfFile(file);
+    else if ((file.type || '').indexOf('image/') === 0) loadImageFile(file);
+    else notice('사진 또는 PDF 파일만 올릴 수 있어요.', 'error');
+  }
+
+  $('photoInput').onchange = (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (file) handleFile(file);
+    e.target.value = '';  // 같은 파일을 다시 골라도 인식되게
   };
+
+  const uploadBox = $('uploadBox');
+  ['dragenter', 'dragover'].forEach(evt => uploadBox.addEventListener(evt, (e) => {
+    e.preventDefault();
+    uploadBox.style.borderColor = 'var(--navy)';
+  }));
+  ['dragleave', 'drop'].forEach(evt => uploadBox.addEventListener(evt, (e) => {
+    e.preventDefault();
+    uploadBox.style.borderColor = '';
+  }));
+  uploadBox.addEventListener('drop', (e) => {
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (file) handleFile(file);
+  });
+  $('pdfClear').addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    clearFile();
+    notice('');
+  });
 
   function compressImage(dataUrl, maxSide, quality) {
     return new Promise((resolve, reject) => {
@@ -612,19 +729,19 @@
   async function analyze() {
     if (state.analyzing) return;
     const text = $('textInput').value.trim();
-    if (!text && !state.image && !state.scanId) {
-      notice('사진을 올리거나 내용을 입력해 주세요.', 'error');
+    if (!text && !state.image && !state.pdf && !state.scanId) {
+      notice('사진이나 PDF 파일을 올리거나 내용을 입력해 주세요.', 'error');
       return;
     }
     const btn = $('analyzeBtn');
     state.analyzing = true;
     const original = btn.innerHTML;
-    btn.innerHTML = '<span class="spinner"></span>AI가 사진을 읽고 있어요…';
+    btn.innerHTML = '<span class="spinner"></span>AI가 파일을 읽고 있어요…';
     btn.disabled = true;
     notice('');
 
     try {
-      const payload = { mode: state.mode, text: text, image: state.image, passToken: readPassToken() };
+      const payload = { mode: state.mode, text: text, image: state.image, pdf: state.pdf, passToken: readPassToken() };
       if (state.scanId) payload.scanId = state.scanId;
       const r = await fetch('/api/analyze', {
         method: 'POST',
@@ -673,11 +790,17 @@
         mode: state.mode,
         text: $('textInput').value.trim(),
         image: state.image,
+        pdf: state.pdf,
+        pdfName: state.pdfName,
+        pdfSize: state.pdfSize,
         scanId: state.scanId
       }));
     } catch (e) {
+      // 큰 PDF는 sessionStorage 한도를 넘으므로 scanId만 남긴다(결제 후 같은 스캔을 다시 연다).
       try {
-        sessionStorage.setItem(PENDING_KEY, JSON.stringify({ mode: state.mode, text: '', image: '', scanId: state.scanId }));
+        sessionStorage.setItem(PENDING_KEY, JSON.stringify({
+          mode: state.mode, text: '', image: '', pdf: '', pdfName: '', pdfSize: 0, scanId: state.scanId
+        }));
       } catch (e2) {}
     }
   }
@@ -732,7 +855,7 @@
     $('scoreNum').textContent = '—';
     $('scoreRing').style.setProperty('--ring', '#94A3B8');
     $('scoreRing').style.setProperty('--deg', '0deg');
-    $('resSummary').textContent = '무료 맛보기를 이미 사용하셨어요. 사진을 다시 올리면 정밀 리포트가 바로 만들어집니다.';
+    $('resSummary').textContent = '무료 맛보기를 이미 사용하셨어요. 사진이나 PDF를 다시 올리면 정밀 리포트가 바로 만들어집니다.';
     $('resTeaser').textContent = '3,900원 1회권 또는 4,900원 30일 패스로 계속 판독할 수 있어요.';
     $('paywallBlock').hidden = true;
     $('fullArea').hidden = true;
@@ -899,11 +1022,18 @@
     if (!pending) return;
     state.mode = pending.mode || state.mode;
     state.image = pending.image || '';
+    state.pdf = pending.pdf || '';
+    state.pdfName = pending.pdfName || '';
+    state.pdfSize = pending.pdfSize || 0;
     state.scanId = pending.scanId || null;
     if (pending.text) $('textInput').value = pending.text;
     if (state.image) {
       $('previewImg').src = state.image;
       $('previewImg').style.display = 'inline-block';
+      hidePdfChip();
+    } else if (state.pdf) {
+      $('previewImg').style.display = 'none';
+      showPdfChip();
     }
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x.dataset.mode === state.mode));
   }
@@ -940,7 +1070,7 @@
       return;
     }
     if (!data.ok) {
-      notice(esc(data.error || '주문을 확인하지 못했습니다.') + '<br>고객센터 010-2063-1314 로 알려 주세요.', 'error');
+      notice(esc(data.error || '주문을 확인하지 못했습니다.') + '<br>고객센터 이메일 h_yz1314@naver.com 으로 알려 주세요.', 'error');
       return;
     }
     if (!data.paid) {
@@ -959,7 +1089,7 @@
     }
 
     const pending = readPending();
-    const usablePending = !!(pending && (pending.scanId || (pending.text && pending.text.trim()) || pending.image));
+    const usablePending = !!(pending && (pending.scanId || (pending.text && pending.text.trim()) || pending.image || pending.pdf));
     if (usablePending) {
       restorePendingForm(pending);
       notice('결제 완료! 정밀 리포트를 만드는 중이에요…', 'ok');
@@ -967,15 +1097,15 @@
       return;
     }
     clearPending();
-    notice('결제 완료! 이용권이 적용되었습니다. 사진을 올리면 정밀 리포트가 열립니다.', 'ok');
+    notice('결제 완료! 이용권이 적용되었습니다. 사진이나 PDF를 올리면 정밀 리포트가 열립니다.', 'ok');
   }
 
   // ---------------------------------------------------------------- 약관
   function openModal(type) {
     const map = {
-      terms: ['이용약관', '본 서비스는 네이키드진(155-23-01782)이 제공하는 AI 기반 스미싱·견적서·계약서 참고 판독 서비스입니다.\n\n1. 서비스 내용: 이용자가 업로드한 문자 캡처·견적서·계약서 이미지 또는 텍스트를 AI가 분석해 위험도와 근거, 권장 조치를 제공합니다.\n2. 무료 이용: 최초 1회에 한해 위험도·점수와 요약을 무료로 제공합니다.\n3. 유료 이용: 1회 정밀 리포트(3,900원) 또는 30일 무제한 패스(4,900원) 결제 후 상세 분석을 열람할 수 있습니다.\n4. 한계: 분석 결과는 참고용이며 최종 법적·재무적 판단의 책임은 이용자 본인에게 있습니다. AI는 사실관계를 완전히 확인할 수 없습니다.\n5. 금지: 타인의 개인정보를 동의 없이 업로드하는 행위, 서비스 결과를 상업적으로 재판매하는 행위.'],
-      privacy: ['개인정보처리방침', '1. 수집 항목: 이용자가 업로드한 이미지·텍스트, 결제 승인 정보(주문번호·결제수단·승인시각), 접속 기록.\n2. 이용 목적: AI 위험 판독, 결제 승인 및 이용권 발급, 고객 문의 대응.\n3. 보관: 업로드 원본은 분석 목적으로만 사용하며 판독 후 서버에 영구 저장하지 않습니다(결제 후 재열람을 위한 임시 보관은 최대 1시간).\n4. 제3자 제공: 결제 처리를 위해 페이앱(PayApp)에 결제 요청 정보(상품·금액·휴대폰 번호)를 전달하며, AI 분석을 위해 OpenAI API로 입력 내용이 전송됩니다. 그 외 제3자에게 제공하지 않습니다.\n5. 파기: 목적 달성 시 지체 없이 파기합니다.\n6. 문의: h_yz1314@naver.com / 010-2063-1314'],
-      refund: ['환불 및 취소 규정', '1. 1회 정밀 판독 리포트(3,900원): 리포트를 열람하기 전에는 결제일로부터 7일 이내 전액 환불됩니다. 리포트를 열람한 후에는 디지털 콘텐츠 제공이 완료된 것으로 보아 환불이 제한됩니다.\n2. 가족 안심 패스(4,900원 / 30일): 결제일로부터 7일 이내이고 서비스를 전혀 사용하지 않은 경우 전액 환불됩니다. 사용한 경우 잔여 기간을 일할 계산하여 환불합니다.\n3. 환불 요청: h_yz1314@naver.com 또는 010-2063-1314 로 주문번호와 함께 요청해 주시면 영업일 3일 이내 처리합니다.\n4. 결제 오류·중복 결제: 확인 후 전액 환불합니다.']
+      terms: ['이용약관', '본 서비스는 네이키드진컴퍼니(사업자등록번호 155-23-01782, 통신판매업신고 제 2025-서울광진-1204 호)가 제공하는 AI 기반 스미싱·견적서·계약서 참고 판독 서비스입니다.\n\n1. 서비스 내용: 이용자가 업로드한 문자 캡처·견적서·계약서 이미지·PDF 또는 텍스트를 AI가 분석해 위험도와 근거, 권장 조치를 제공합니다.\n2. 무료 이용: 최초 1회에 한해 위험도·점수와 요약을 무료로 제공합니다.\n3. 유료 이용: 1회 정밀 리포트(3,900원) 또는 30일 무제한 패스(4,900원) 결제 후 상세 분석을 열람할 수 있습니다.\n4. 한계: 분석 결과는 참고용이며 최종 법적·재무적 판단의 책임은 이용자 본인에게 있습니다. AI는 사실관계를 완전히 확인할 수 없습니다.\n5. 금지: 타인의 개인정보를 동의 없이 업로드하는 행위, 서비스 결과를 상업적으로 재판매하는 행위.'],
+      privacy: ['개인정보처리방침', '1. 수집 항목: 이용자가 업로드한 이미지·PDF 파일·텍스트, 결제 승인 정보(주문번호·결제수단·승인시각), 접속 기록.\n2. 이용 목적: AI 위험 판독, 결제 승인 및 이용권 발급, 고객 문의 대응.\n3. 보관: 업로드 원본은 분석 목적으로만 사용하며 판독 후 서버에 영구 저장하지 않습니다(결제 후 재열람을 위한 임시 보관은 최대 1시간). PDF는 서버에서 텍스트 추출·페이지 이미지 변환만 하고 원본 파일을 보관하지 않습니다.\n4. 제3자 제공: 결제 처리를 위해 페이앱(PayApp)에 결제 요청 정보(상품·금액·휴대폰 번호)를 전달하며, AI 분석을 위해 OpenAI API로 입력 내용이 전송됩니다. 그 외 제3자에게 제공하지 않습니다.\n5. 파기: 목적 달성 시 지체 없이 파기합니다.\n6. 문의: 고객센터 이메일 문의(h_yz1314@naver.com)'],
+      refund: ['환불 및 취소 규정', '1. 1회 정밀 판독 리포트(3,900원): 리포트를 열람하기 전에는 결제일로부터 7일 이내 전액 환불됩니다. 리포트를 열람한 후에는 디지털 콘텐츠 제공이 완료된 것으로 보아 환불이 제한됩니다.\n2. 가족 안심 패스(4,900원 / 30일): 결제일로부터 7일 이내이고 서비스를 전혀 사용하지 않은 경우 전액 환불됩니다. 사용한 경우 잔여 기간을 일할 계산하여 환불합니다.\n3. 환불 요청: h_yz1314@naver.com 로 주문번호와 함께 요청해 주시면 영업일 3일 이내 처리합니다.\n4. 결제 오류·중복 결제: 확인 후 전액 환불합니다.']
     };
     const item = map[type];
     $('modalTitle').textContent = item[0];
