@@ -22,53 +22,196 @@ KST = timezone(timedelta(hours=9))
 
 TARGET_TYPES = ("phone", "domain", "url", "account")
 
-TYPE_LABELS = {
-    "phone": "의심 전화번호",
-    "domain": "의심 도메인",
-    "url": "의심 링크",
-    "account": "의심 계좌",
+# 신고 도우미는 판독 언어(ko/en/ja)에 맞춰 기관·문구·양식을 바꾼다.
+LANGS = ("ko", "en", "ja")
+DEFAULT_LANG = "ko"
+
+REPORT_I18N = {
+    "ko": {
+        "type_labels": {
+            "phone": "의심 전화번호",
+            "domain": "의심 도메인",
+            "url": "의심 링크",
+            "account": "의심 계좌",
+        },
+        "unknown_target": "의심 값",
+        "mode_labels": {
+            "smishing": "스미싱·문자 사칭",
+            "trade": "중고거래·부업 사기",
+            "realestate": "부동산·전월세 계약",
+            "contract": "계약서",
+            "official": "공문서 사칭",
+        },
+        "default_mode": "사기·스미싱 의심",
+        "level_labels": {"danger": "위험", "warn": "주의", "safe": "안전"},
+        "links": (
+            {
+                "id": "police",
+                "short": "경찰청",
+                "name": "경찰청 사이버범죄 신고시스템",
+                "url": "https://ecrm.police.go.kr",
+                "desc": "사이버 사기·스미싱 피해 신고와 상담 (ECRM)",
+            },
+            {
+                "id": "kisa",
+                "short": "KISA",
+                "name": "KISA 불법스팸대응센터",
+                "url": "https://spam.kisa.or.kr",
+                "desc": "스팸 문자·스미싱 신고 (국번없이 118)",
+            },
+            {
+                "id": "fss",
+                "short": "금감원",
+                "name": "금융감독원 보이스피싱 지킴이",
+                "url": "https://www.fss.or.kr",
+                "desc": "보이스피싱·계좌 사기 신고 (1332)",
+            },
+        ),
+        "notice": (
+            "외부 기관 사이트에서 본인인증 후 복사한 내용을 붙여넣어 접수하세요.",
+            "허위 신고는 정보통신망법 등에 따라 처벌받을 수 있으니, 실제로 받은 문자·대화·서류와 다른 내용은 지우고 접수하세요.",
+        ),
+        "footnote": (
+            "※ 이 내용은 세이프체크(safecheck-web.onrender.com)의 AI 판독 결과를 바탕으로 자동 작성된 초안입니다. "
+            "접수 전 실제 상황과 다른 부분이 없는지 확인해 주세요."
+        ),
+        "target_placeholder": "  - (문자에 적힌 번호·링크를 직접 적어 주세요)",
+        "community": "- 세이프체크 제보 DB: 같은 번호/링크가 {count}건 제보됨\n",
+        "detail_placeholder": "  · (정밀 리포트의 항목별 근거를 참고해 보강해 주세요)",
+        "action_prefix": "- 권장 조치: ",
+    },
+    "en": {
+        "type_labels": {
+            "phone": "Suspicious phone number",
+            "domain": "Suspicious domain",
+            "url": "Suspicious link",
+            "account": "Suspicious bank account",
+        },
+        "unknown_target": "Suspicious value",
+        "mode_labels": {
+            "smishing": "Smishing / phishing text",
+            "trade": "Marketplace or job scam",
+            "realestate": "Rental or lease agreement",
+            "contract": "Contract review",
+            "official": "Impersonated official notice",
+        },
+        "default_mode": "Suspected fraud or smishing",
+        "level_labels": {"danger": "High risk", "warn": "Caution", "safe": "Low risk"},
+        "links": (
+            {
+                "id": "ftc",
+                "short": "FTC",
+                "name": "FTC — Report Fraud",
+                "url": "https://reportfraud.ftc.gov",
+                "desc": "Report fraud, scams and bad business practices to the U.S. Federal Trade Commission",
+            },
+            {
+                "id": "ic3",
+                "short": "IC3",
+                "name": "FBI IC3 — Internet Crime Complaint Center",
+                "url": "https://www.ic3.gov",
+                "desc": "File an internet crime complaint with the FBI (IC3)",
+            },
+            {
+                "id": "idtheft",
+                "short": "IdentityTheft.gov",
+                "name": "IdentityTheft.gov (U.S. FTC)",
+                "url": "https://www.identitytheft.gov",
+                "desc": "Report identity theft and get a personal recovery plan",
+            },
+        ),
+        "notice": (
+            "Open the agency site, complete its verification, and paste this draft into the report form.",
+            "False reports can be punished by law. Delete anything that does not match the message, chat or document you actually received.",
+        ),
+        "footnote": (
+            "Note: this draft was generated automatically from a SafeCheck AI check "
+            "(safecheck-web.onrender.com). Please confirm it matches your actual situation before submitting."
+        ),
+        "target_placeholder": "  - (type the phone number or link exactly as it appears in the message)",
+        "community": "- SafeCheck community DB: {count} report(s) for the same number/link\n",
+        "detail_placeholder": "  · (add the item-by-item findings from your full report)",
+        "action_prefix": "- Recommended action: ",
+    },
+    "ja": {
+        "type_labels": {
+            "phone": "不審な電話番号",
+            "domain": "不審なドメイン",
+            "url": "不審なリンク",
+            "account": "不審な口座",
+        },
+        "unknown_target": "不審な値",
+        "mode_labels": {
+            "smishing": "スミッシング・SMS偽装",
+            "trade": "フリマ・副業詐欺",
+            "realestate": "不動産・賃貸契約",
+            "contract": "契約書",
+            "official": "公的書類の偽装",
+        },
+        "default_mode": "詐欺・スミッシングの疑い",
+        "level_labels": {"danger": "危険", "warn": "注意", "safe": "安全"},
+        "links": (
+            {
+                "id": "npa",
+                "short": "警察庁",
+                "name": "警察庁（サイバー犯罪相談）",
+                "url": "https://www.npa.go.jp",
+                "desc": "サイバー犯罪の相談・通報（警察相談専用電話 #9110）",
+            },
+            {
+                "id": "caa",
+                "short": "消費者庁",
+                "name": "消費者庁（消費者ホットライン 188）",
+                "url": "https://www.caa.go.jp",
+                "desc": "消費生活の相談（局番なしの 188）",
+            },
+            {
+                "id": "kokusen",
+                "short": "国民生活センター",
+                "name": "国民生活センター（相談・あっせん）",
+                "url": "https://www.kokusen.go.jp",
+                "desc": "消費生活トラブルの相談と紛争解決のあっせん",
+            },
+        ),
+        "notice": (
+            "各機関のサイトで本人確認を行い、コピーした内容を相談・通報フォームに貼り付けてください。",
+            "虚偽の通報は法律で罰せられる場合があります。実際に届いたメッセージ・やり取り・書類と違う部分は削除してから送信してください。",
+        ),
+        "footnote": (
+            "※ この文章はセーフチェック（safecheck-web.onrender.com）のAI判定結果をもとに自動で作成した下書きです。"
+            "送信前に実際の状況と相違がないか確認してください。"
+        ),
+        "target_placeholder": "  - （メッセージに書かれた電話番号・リンクをそのまま記入してください）",
+        "community": "- セーフチェックの報告DB：同じ番号・リンクが {count} 件報告されています\n",
+        "detail_placeholder": "  · （精密レポートの項目別の根拠を参照して補足してください）",
+        "action_prefix": "- 推奨する対応: ",
+    },
 }
 
-MODE_LABELS = {
-    "smishing": "스미싱·문자 사칭",
-    "trade": "중고거래·부업 사기",
-    "realestate": "부동산·전월세 계약",
-    "contract": "계약서",
-    "official": "공문서 사칭",
-}
+# 예전 이름들(다른 모듈·테스트가 참조)은 한국어 기본값으로 그대로 노출한다.
+TYPE_LABELS = REPORT_I18N["ko"]["type_labels"]
+MODE_LABELS = REPORT_I18N["ko"]["mode_labels"]
+OFFICIAL_LINKS = REPORT_I18N["ko"]["links"]
+REPORT_NOTICE = REPORT_I18N["ko"]["notice"]
+DRAFT_FOOTNOTE = REPORT_I18N["ko"]["footnote"]
 
-# 공식 기관 링크(검증된 주소만 둔다).
-OFFICIAL_LINKS = (
-    {
-        "id": "police",
-        "name": "경찰청 사이버범죄 신고시스템",
-        "url": "https://ecrm.police.go.kr",
-        "desc": "사이버 사기·스미싱 피해 신고와 상담 (ECRM)",
-    },
-    {
-        "id": "kisa",
-        "name": "KISA 불법스팸대응센터",
-        "url": "https://spam.kisa.or.kr",
-        "desc": "스팸 문자·스미싱 신고 (국번없이 118)",
-    },
-    {
-        "id": "fss",
-        "name": "금융감독원 보이스피싱 지킴이",
-        "url": "https://www.fss.or.kr",
-        "desc": "보이스피싱·계좌 사기 신고 (1332)",
-    },
-)
 
-REPORT_NOTICE = (
-    "외부 기관 사이트에서 본인인증 후 복사한 내용을 붙여넣어 접수하세요.",
-    "허위 신고는 정보통신망법 등에 따라 처벌받을 수 있으니, 실제로 받은 문자·대화·서류와 다른 내용은 지우고 접수하세요.",
-)
+def normalize_lang(value) -> str:
+    """판독 언어를 ko/en/ja 중 하나로 맞춘다(모르면 한국어)."""
+    key = str(value or "").strip().lower().replace("_", "-")
+    if key in ("kr", "ko-kr", "korean", "한국어"):
+        key = "ko"
+    elif key in ("en-us", "en-gb", "english"):
+        key = "en"
+    elif key in ("jp", "ja-jp", "japanese", "日本語"):
+        key = "ja"
+    return key if key in REPORT_I18N else DEFAULT_LANG
 
-# 신고서 초안에 넣어 두는 안내(사용자가 지워도 되는 부분).
-DRAFT_FOOTNOTE = (
-    "※ 이 내용은 세이프체크(safecheck-web.onrender.com)의 AI 판독 결과를 바탕으로 자동 작성된 초안입니다. "
-    "접수 전 실제 상황과 다른 부분이 없는지 확인해 주세요."
-)
+
+def lang_text(lang, key):
+    """선택한 언어(없으면 한국어)의 문구를 꺼낸다."""
+    table = REPORT_I18N.get(normalize_lang(lang)) or REPORT_I18N[DEFAULT_LANG]
+    return table[key]
 
 
 # ---------------------------------------------------------------- 정규화
@@ -812,13 +955,20 @@ def _lines(values, prefix="  · ", limit=4) -> list:
 
 
 def build_report_guide(result, mode: str = "", suspects=None, include_detail: bool = True,
-                       community=None, now=None) -> dict:
-    """AI 판독 결과를 경찰청·KISA·금감원 양식에 붙여넣을 신고 요약문으로 만든다."""
+                       community=None, now=None, lang: str = "ko") -> dict:
+    """AI 판독 결과를 해당 언어권 공식 기관 양식에 붙여넣을 신고 요약문으로 만든다.
+
+    ko: 경찰청(ECRM)·KISA·금감원, en: FTC·IC3·IdentityTheft.gov, ja: 警察庁(#9110)・消費者庁(188)・国民生活センター.
+    """
+    lang_key = normalize_lang(lang)
+    table = REPORT_I18N[lang_key]
+    type_labels = table["type_labels"]
+    mode_labels = table["mode_labels"]
     result = result if isinstance(result, dict) else {}
     suspects = list(suspects or [])
     mode_key = normalize_mode(mode)
     level = result.get("level") if result.get("level") in ("danger", "warn", "safe") else "warn"
-    level_label = {"danger": "위험", "warn": "주의", "safe": "안전"}.get(level, "주의")
+    level_label = table["level_labels"].get(level) or table["level_labels"]["warn"]
     try:
         score = max(0, min(100, int(result.get("score") or 0)))
     except (TypeError, ValueError):
@@ -829,18 +979,23 @@ def build_report_guide(result, mode: str = "", suspects=None, include_detail: bo
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     items = details.get("items") or []
     checked_at = _kst_label(now)
+    mode_label = mode_labels.get(mode_key) or table["default_mode"]
 
     target_lines = []
+    account_lines = []
     for suspect in suspects:
-        target_lines.append(f"  - {suspect.get('label') or TYPE_LABELS.get(suspect.get('type'), '의심 값')}: "
-                            f"{suspect.get('masked') or suspect.get('value')}")
-    target_block = "\n".join(target_lines) if target_lines else "  - (문자에 적힌 번호·링크를 직접 적어 주세요)"
+        if not isinstance(suspect, dict):
+            continue
+        label = type_labels.get(suspect.get("type")) or suspect.get("label") or table["unknown_target"]
+        line = f"  - {label}: {suspect.get('masked') or suspect.get('value')}"
+        target_lines.append(line)
+        if suspect.get("type") == "account":
+            account_lines.append(line)
+    target_block = "\n".join(target_lines) if target_lines else table["target_placeholder"]
 
     community_line = ""
     if community and community.get("total_reports"):
-        community_line = (
-            f"- 세이프체크 제보 DB: 같은 번호/링크가 {community['total_reports']}건 제보됨\n"
-        )
+        community_line = table["community"].format(count=community["total_reports"])
 
     detail_lines = []
     if include_detail:
@@ -852,12 +1007,54 @@ def build_report_guide(result, mode: str = "", suspects=None, include_detail: bo
             detail = re.sub(r"\s+", " ", str(item.get("detail") or "")).strip()
             if title or detail:
                 detail_lines.append(f"  · {title}: {detail}"[:160])
-    detail_block = "\n".join(detail_lines) if detail_lines else "  · (정밀 리포트의 항목별 근거를 참고해 보강해 주세요)"
-    action_block = f"- 권장 조치: {action}\n" if (include_detail and action) else ""
+    detail_block = "\n".join(detail_lines) if detail_lines else table["detail_placeholder"]
+    action_block = (
+        table["action_prefix"] + action + "\n" if (include_detail and action) else ""
+    )
+    no_summary = {"ko": "(요약 없음)", "en": "(no summary)", "ja": "(要約なし)"}[lang_key]
 
+    if lang_key == "en":
+        drafts = _drafts_en(
+            table, mode_label, checked_at, target_block, account_lines, community_line,
+            level_label, score, summary or no_summary, detail_block, action_block,
+        )
+    elif lang_key == "ja":
+        drafts = _drafts_ja(
+            table, mode_label, checked_at, target_block, account_lines, community_line,
+            level_label, score, summary or no_summary, detail_block, action_block,
+        )
+    else:
+        drafts = _drafts_ko(
+            table, mode_key, mode_label, checked_at, target_block, account_lines, community_line,
+            level_label, score, summary, detail_block, action_block,
+        )
+
+    for draft in drafts:
+        draft["char_count"] = len(draft["body"])
+
+    links = [dict(link) for link in table["links"]]
+    return {
+        "generated_at": checked_at,
+        "lang": lang_key,
+        "mode": mode_key,
+        "mode_label": mode_label,
+        "level": level,
+        "level_label": level_label,
+        "score": score,
+        "include_detail": bool(include_detail),
+        "drafts": drafts,
+        "links": links,
+        "notice": list(table["notice"]),
+    }
+
+
+def _drafts_ko(table, mode_key, mode_label, checked_at, target_block, account_lines,
+               community_line, level_label, score, summary, detail_block, action_block) -> list:
+    footnote = table["footnote"]
+    links = table["links"]
     police_body = (
         "[신고 내용]\n"
-        f"- 신고 유형: {MODE_LABELS.get(mode_key, '사기·스미싱 의심')} 신고\n"
+        f"- 신고 유형: {mode_label} 신고\n"
         f"- 확인 일시: {checked_at} (세이프체크 AI 판독)\n"
         f"- 의심 대상:\n{target_block}\n"
         "- 피해 여부: 아직 송금·결제·앱 설치 등 피해 없음 (피해가 있다면 금액·시간을 적어 주세요)\n"
@@ -870,25 +1067,24 @@ def build_report_guide(result, mode: str = "", suspects=None, include_detail: bo
         f"{action_block}\n"
         "[첨부]\n"
         "- 문제가 된 문자·대화·서류 화면 캡처\n"
-        "\n" + DRAFT_FOOTNOTE
+        "\n" + footnote
     )
 
     kisa_body = (
         "[스팸·스미싱 신고]\n"
-        f"- 신고 유형: {MODE_LABELS.get(mode_key, '스미싱 의심 문자')}\n"
+        f"- 신고 유형: {mode_label}\n"
         f"- 수신 확인 일시: {checked_at}\n"
         f"- 발신번호·링크:\n{target_block}\n"
         "- 문자 내용(요약):\n"
         f"  {summary or '(문자 원문을 붙여넣어 주세요)'}\n"
         "- 위험하다고 판단한 이유:\n"
         f"{detail_block}\n"
-        "\n" + DRAFT_FOOTNOTE
+        "\n" + footnote
     )
 
-    account_lines = [line for line in target_lines if "계좌" in line]
     fss_body = (
         "[보이스피싱·금융사기 신고]\n"
-        f"- 신고 유형: {MODE_LABELS.get(mode_key, '금융사기 의심')}\n"
+        f"- 신고 유형: {mode_label}\n"
         f"- 확인 일시: {checked_at}\n"
         "- 의심 대상:\n"
         f"{chr(10).join(account_lines) if account_lines else target_block}\n"
@@ -896,44 +1092,193 @@ def build_report_guide(result, mode: str = "", suspects=None, include_detail: bo
         f"  {summary or '(입금·송금 요구 내용을 적어 주세요)'}\n"
         f"{detail_block}\n"
         "- 요청 사항: 의심 계좌 지급정지 및 피해 확산 방지 (피해 발생 시 즉시 1332로 전화)\n"
-        "\n" + DRAFT_FOOTNOTE
+        "\n" + footnote
     )
 
-    drafts = [
+    return [
         {
             "id": "police",
-            "agency": OFFICIAL_LINKS[0]["name"],
-            "url": OFFICIAL_LINKS[0]["url"],
+            "agency": links[0]["name"],
+            "short": links[0].get("short") or "경찰청",
+            "url": links[0]["url"],
             "title": "경찰청 사이버범죄 신고 내용",
             "body": police_body.strip(),
         },
         {
             "id": "kisa",
-            "agency": OFFICIAL_LINKS[1]["name"],
-            "url": OFFICIAL_LINKS[1]["url"],
+            "agency": links[1]["name"],
+            "short": links[1].get("short") or "KISA",
+            "url": links[1]["url"],
             "title": "KISA 스미싱·스팸 신고 내용",
             "body": kisa_body.strip(),
         },
         {
             "id": "fss",
-            "agency": OFFICIAL_LINKS[2]["name"],
-            "url": OFFICIAL_LINKS[2]["url"],
+            "agency": links[2]["name"],
+            "short": links[2].get("short") or "금감원",
+            "url": links[2]["url"],
             "title": "금감원 보이스피싱 신고 내용",
             "body": fss_body.strip(),
         },
     ]
-    for draft in drafts:
-        draft["char_count"] = len(draft["body"])
 
-    return {
-        "generated_at": checked_at,
-        "mode": mode_key,
-        "mode_label": MODE_LABELS.get(mode_key, "사기·스미싱 의심"),
-        "level": level,
-        "level_label": level_label,
-        "score": score,
-        "include_detail": bool(include_detail),
-        "drafts": drafts,
-        "links": [dict(link) for link in OFFICIAL_LINKS],
-        "notice": list(REPORT_NOTICE),
-    }
+
+def _drafts_en(table, mode_label, checked_at, target_block, account_lines,
+               community_line, level_label, score, summary, detail_block, action_block) -> list:
+    footnote = table["footnote"]
+    links = table["links"]
+    ftc_body = (
+        "[Fraud report]\n"
+        f"- Report type: {mode_label}\n"
+        f"- Checked at: {checked_at} (KST, SafeCheck AI check)\n"
+        f"- Suspected target(s):\n{target_block}\n"
+        "- Money lost: nothing yet — no payment, transfer or app install (add the amount and time if you did pay)\n"
+        f"{community_line}\n"
+        "[SafeCheck AI result]\n"
+        f"- Risk level: {level_label} · {score}/100\n"
+        f"- Summary: {summary}\n"
+        "- Key findings:\n"
+        f"{detail_block}\n"
+        f"{action_block}\n"
+        "[Attachments]\n"
+        "- Screenshots of the message, chat or document\n"
+        "\n" + footnote
+    )
+
+    ic3_body = (
+        "[Internet crime complaint]\n"
+        f"- Crime type: {mode_label}\n"
+        f"- Checked at: {checked_at} (KST, SafeCheck AI check)\n"
+        f"- Suspected target(s):\n{target_block}\n"
+        "- Financial loss: none yet (add amount and date if money was sent)\n"
+        f"{community_line}\n"
+        "[SafeCheck AI result]\n"
+        f"- Risk level: {level_label} · {score}/100\n"
+        f"- Summary: {summary}\n"
+        "- Key findings:\n"
+        f"{detail_block}\n"
+        f"{action_block}\n"
+        "[Attachments]\n"
+        "- Original message headers, screenshots, and the link or phone number used\n"
+        "\n" + footnote
+    )
+
+    identity_body = (
+        "[Identity theft / impersonated notice report]\n"
+        f"- Report type: {mode_label}\n"
+        f"- Checked at: {checked_at} (KST, SafeCheck AI check)\n"
+        f"- Suspected target(s):\n{chr(10).join(account_lines) if account_lines else target_block}\n"
+        "- What happened:\n"
+        f"  {summary}\n"
+        "- Why it is suspicious:\n"
+        f"{detail_block}\n"
+        f"{community_line}"
+        "- Request: if you entered personal details, an SSN, or card or bank information, "
+        "include it here so a recovery plan and fraud alerts can be set up.\n"
+        "\n" + footnote
+    )
+
+    return [
+        {
+            "id": "ftc",
+            "agency": links[0]["name"],
+            "short": links[0].get("short") or "FTC",
+            "url": links[0]["url"],
+            "title": "FTC fraud report — reportfraud.ftc.gov",
+            "body": ftc_body.strip(),
+        },
+        {
+            "id": "ic3",
+            "agency": links[1]["name"],
+            "short": links[1].get("short") or "IC3",
+            "url": links[1]["url"],
+            "title": "FBI IC3 internet crime complaint",
+            "body": ic3_body.strip(),
+        },
+        {
+            "id": "idtheft",
+            "agency": links[2]["name"],
+            "short": links[2].get("short") or "IdentityTheft.gov",
+            "url": links[2]["url"],
+            "title": "IdentityTheft.gov report and recovery plan",
+            "body": identity_body.strip(),
+        },
+    ]
+
+
+def _drafts_ja(table, mode_label, checked_at, target_block, account_lines,
+               community_line, level_label, score, summary, detail_block, action_block) -> list:
+    footnote = table["footnote"]
+    links = table["links"]
+    npa_body = (
+        "[相談・通報の内容]\n"
+        f"- 通報の種類：{mode_label}\n"
+        f"- 確認日時：{checked_at}（韓国時間／セーフチェックAI判定）\n"
+        f"- 不審な対象：\n{target_block}\n"
+        "- 被害の状況：まだ送金・決済・アプリのインストールはしていません（被害がある場合は金額と日時を記入してください）\n"
+        f"{community_line}\n"
+        "[セーフチェックAI判定結果]\n"
+        f"- 危険度：{level_label} {score}点／100\n"
+        f"- 要約：{summary}\n"
+        "- 主な根拠：\n"
+        f"{detail_block}\n"
+        f"{action_block}\n"
+        "[添付]\n"
+        "- 問題のメッセージ・やり取り・書類のスクリーンショット\n"
+        "- 急ぎの場合：警察相談専用電話 #9110（24時間）\n"
+        "\n" + footnote
+    )
+
+    caa_body = (
+        "[消費生活相談の内容]\n"
+        f"- 相談の種類：{mode_label}\n"
+        f"- 確認日時：{checked_at}\n"
+        f"- 不審な対象：\n{target_block}\n"
+        "- 相談の要点：\n"
+        f"  {summary}\n"
+        "- 危険と判断した理由：\n"
+        f"{detail_block}\n"
+        "- 相談先：消費者ホットライン 188（最寄りの消費生活センターにつながります）\n"
+        "\n" + footnote
+    )
+
+    kokusen_body = (
+        "[消費生活トラブルの相談内容]\n"
+        f"- 相談の種類：{mode_label}\n"
+        f"- 確認日時：{checked_at}\n"
+        "- 不審な対象：\n"
+        f"{chr(10).join(account_lines) if account_lines else target_block}\n"
+        "- トラブルの状況：\n"
+        f"  {summary}\n"
+        "- 問題点：\n"
+        f"{detail_block}\n"
+        "- 希望する対応：悪質な事業者・サイトに関する情報提供と、被害拡大を防ぐための注意喚起\n"
+        "\n" + footnote
+    )
+
+    return [
+        {
+            "id": "npa",
+            "agency": links[0]["name"],
+            "short": links[0].get("short") or "警察庁",
+            "url": links[0]["url"],
+            "title": "警察庁 サイバー犯罪の相談・通報 下書き",
+            "body": npa_body.strip(),
+        },
+        {
+            "id": "caa",
+            "agency": links[1]["name"],
+            "short": links[1].get("short") or "消費者庁",
+            "url": links[1]["url"],
+            "title": "消費者庁（188）相談内容の下書き",
+            "body": caa_body.strip(),
+        },
+        {
+            "id": "kokusen",
+            "agency": links[2]["name"],
+            "short": links[2].get("short") or "国民生活センター",
+            "url": links[2]["url"],
+            "title": "国民生活センター 相談内容の下書き",
+            "body": kokusen_body.strip(),
+        },
+    ]

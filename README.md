@@ -40,6 +40,20 @@
   토큰에는 주문번호(`oid`)가 들어 있어, 사용한 1회권 주문으로는 크레딧을 다시 받을 수 없다.
 - 결제 직후에는 대기 중인 스캔(`scanId`)을 즉시 열어 주므로, 사진을 다시 올리지 않아도 정밀 리포트가 바로 뜬다.
 
+## 다국어 (KR / EN / JA)
+
+- 상단 헤더의 `한국어 · EN · 日本語` 토글로 전환한다. 우선순위는 **URL `?lang=` → 사용자가 고른 언어(localStorage `sc_lang`) → 브라우저 `navigator.language`/`Accept-Language` → 한국어**이고,
+  사용자가 한 번 고르면 그 선택이 고정된다(`?lang=en` 링크를 공유하면 받는 사람도 그 언어로 열린다).
+- 화면 문구는 `public/index.html`의 `I18N` 사전(ko/en/ja 각 208개 키) 하나로 관리한다. 정적 마크업은 `data-i18n`/`data-i18n-html`/`data-i18n-ph`/`data-i18n-aria`, 스크립트는 `t('key')`를 쓴다.
+- `/api/analyze`에 `lang`을 함께 보내면 서버가 **해당 언어 프롬프트**(`PROMPTS_EN`·`PROMPTS_JA`, 스키마 힌트 포함)로 판독하고 리포트·신고 도우미·오류 문구를 그 언어로 돌려준다.
+  - `en`: USPS/FedEx/IRS/은행 사칭, Facebook Marketplace·Zelle/Venmo/CashApp·원격 근무 사기, 렌트/리스 사기, 계약·NDA, 세금·공공 고지서
+  - `ja`: ヤマト運輸・佐川急便・国税庁・銀行なりすまし, メルカリ・LINE誘導・闇バイト, 賃貸の初期費用・敷金礼金・特約, 業務委託契約, 裁判所・税務署の督促
+  - 오탐 방지 원칙(구체적 증거 없으면 단정 금지, 정상 문서는 `safe`)은 세 언어 동일하다.
+- 신고 도우미 기관도 언어권에 맞춰 바뀐다: ko 경찰청·KISA·금감원 / en FTC(reportfraud.ftc.gov)·IC3(ic3.gov)·IdentityTheft.gov / ja 警察庁(#9110)·消費者庁(188)·国民生活センター.
+- 결제: `ko`는 기존 **페이앱(원화)** 그대로, `en`/`ja`는 USD(첫 검사 US$0.99, 정가 US$1.99, 30일 패스 US$4.99)·JPY(¥150 / ¥300 / 30日パス ¥790)로 표시하고
+  `GLOBAL_CHECKOUT_SINGLE_URL`·`GLOBAL_CHECKOUT_PASS_URL`이 있으면 그 체크아웃으로 보낸다. 없으면 결제 버튼이 비활성화되고
+  "Global card & Apple Pay checkout is opening soon — free preview is available now" 안내가 뜬다.
+
 ## 페이앱 결제 흐름
 
 1. 프론트에서 이용권 선택 + 휴대폰 번호 입력 → `POST /api/payapp/request`
@@ -65,6 +79,8 @@
 | POST | `/api/payapp/feedback` | 페이앱 웹노티. 서명·금액 검증 후 주문 상태 반영, 항상 `SUCCESS`/`FAIL` 평문 응답 |
 | GET | `/api/payapp/status?order_id=...` | 주문 상태 확인. `paid`면 `sc_pass` 쿠키 + `token` 발급(첫 결제면 `sc_used_welcome`도 함께 발급), 미결제면 `{ok, paid:false}` |
 | POST | `/api/report-scam` | 사기 제보 DB. `{mode, targets:[{type:"phone"\|"domain"\|"url"\|"account", value}]}` (최대 5개) → `{ok, saved, duplicates, targets, suspects, community_reports, message}`. 같은 세션/IP의 24시간 내 중복은 세지 않고, 시간당 20건을 넘으면 429 |
+| GET | `/api/global/checkout?plan=single\|pass30&lang=en\|ja` | 해외 결제 체크아웃 주소. `GLOBAL_CHECKOUT_*_URL`이 설정돼 있으면 `{ok:true, url}`, 없으면 `{ok:false, code:"coming_soon", message}`(무료 맛보기 안내). `lang=ko`는 400 `ko_uses_payapp` |
+| GET | `/terms` · `/privacy` · `/refund` | 이용약관·개인정보처리방침·환불규정 페이지. `?lang=ko\|en\|ja`(없으면 `Accept-Language`). 해외 결제 심사용 영문·일문 정책과 사업자 정보를 함께 표시 |
 | GET | `/api/health` | 헬스 체크 |
 
 ## 신고 도우미 · 사기 제보 DB
@@ -132,6 +148,8 @@
 | `DATABASE_URL` | 선택 | 있으면 이 PostgreSQL(Neon)에 저장한다. 없으면 SQLite 파일로 동작(로컬·테스트) |
 | `SAFECHECK_DATA_DIR` | 선택 | 영속 디스크 마운트 경로를 직접 지정할 때(예: Render Disk) |
 | `COOKIE_SECURE` | 선택 | `1`이면 쿠키 Secure 강제(로컬 http 테스트용으로 끔) |
+| `GLOBAL_CHECKOUT_SINGLE_URL` | 선택 | 해외 결제(Lemon Squeezy 등) 1회 리포트 체크아웃 URL. 비어 있으면 en/ja 화면에 "Global card & Apple Pay checkout is opening soon" 안내만 뜬다 |
+| `GLOBAL_CHECKOUT_PASS_URL` | 선택 | 해외 결제 30일 패스 체크아웃 URL |
 
 네 키 중 하나라도 비어 있으면 `/api/config`가 `payappConfigured: false`를 돌려주고,
 화면에는 "결제 연동 준비 중" 안내가 뜬다(결제창은 열리지 않음).
@@ -157,6 +175,9 @@ OpenAI·페이앱 호출은 모두 가짜 응답으로 대체해 결제 요청 �
 원문 미저장(계좌 해시), 판독 응답의 `community_reports` 배지와 기관별 신고서 초안까지 검증한다.
 PDF는 테스트 안에서 실제 최소 PDF를 만들어(글자 PDF · 스캔 이미지 PDF · 암호 걸린 PDF) 텍스트 추출·페이지 렌더링·
 오류 안내(용량/페이지/암호/손상)·multipart 업로드까지 확인한다.
+`tests/test_i18n.py`는 언어 코드 정규화, en/ja 프롬프트·리포트·신고 기관(FTC/IC3, 警察庁/消費者庁), 언어별 오류 문구,
+해외 체크아웃 URL 유무에 따른 `coming_soon` 동작, 정책 페이지의 영문·일문 사업자 정보와 환불 조항, 화면의 언어 토글까지 검증한다.
+현재 전체 152건이 통과한다.
 
 ## 사업자 정보
 

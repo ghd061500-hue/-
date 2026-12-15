@@ -34,6 +34,7 @@ import requests
 from flask import Flask, jsonify, make_response, redirect, request, send_from_directory
 
 import db
+import legal
 import scam_reports
 
 try:  # PyMuPDF 1.24+ 모듈명은 pymupdf, 예전 이름은 fitz 다.
@@ -106,7 +107,73 @@ def normalize_plan(plan) -> str:
     return key if key in PLANS else ""
 
 
-# ---------------------------------------------------------------- 환경변수
+# ---------------------------------------------------------------- 해외 결제(영어·일본어)
+# ko는 기존 페이앱(원화) 결제를 그대로 쓰고, en/ja는 해외 결제(Lemon Squeezy 등) 체크아웃으로 보낸다.
+# 체크아웃 URL이 환경변수로 들어오면 바로 연결하고, 없으면 "준비 중 + 무료 맛보기" 안내만 한다.
+GLOBAL_PRICING = {
+    "en": {
+        "currency": "USD",
+        "symbol": "$",
+        "single": 1.99,
+        "singleFirst": 0.99,
+        "pass": 4.99,
+        "singleText": "US$1.99",
+        "singleFirstText": "US$0.99",
+        "passText": "US$4.99",
+        "singleLabel": "Single check",
+        "passLabel": "30-Day Pass",
+    },
+    "ja": {
+        "currency": "JPY",
+        "symbol": "¥",
+        "single": 300,
+        "singleFirst": 150,
+        "pass": 790,
+        "singleText": "¥300",
+        "singleFirstText": "¥150",
+        "passText": "¥790",
+        "singleLabel": "1回レポート",
+        "passLabel": "30日パス",
+    },
+}
+
+GLOBAL_CHECKOUT_ENV = {"single": "GLOBAL_CHECKOUT_SINGLE_URL", "pass30": "GLOBAL_CHECKOUT_PASS_URL"}
+GLOBAL_COMING_SOON = "Global card & Apple Pay checkout is opening soon — free preview is available now"
+
+
+def global_pricing(lang, first_eligible: bool = True):
+    """해외 결제 가격표(ko면 None). 첫 구매 특가는 첫 검사에만 적용한다."""
+    spec = GLOBAL_PRICING.get(normalize_lang(lang))
+    if not spec:
+        return None
+    first = bool(first_eligible)
+    return {
+        "currency": spec["currency"],
+        "symbol": spec["symbol"],
+        "single": spec["singleFirst"] if first else spec["single"],
+        "singleText": spec["singleFirstText"] if first else spec["singleText"],
+        "singleFull": spec["single"],
+        "singleFullText": spec["singleText"],
+        "pass": spec["pass"],
+        "passText": spec["passText"],
+        "firstPrice": first,
+        "singleLabel": spec["singleLabel"],
+        "passLabel": spec["passLabel"],
+    }
+
+
+def global_checkout():
+    """환경변수에 설정된 해외 체크아웃 URL. 설정 여부와 무관하게 항상 같은 모양으로 돌려준다."""
+    urls = {plan: (os.environ.get(env) or "").strip() for plan, env in GLOBAL_CHECKOUT_ENV.items()}
+    return {
+        "provider": "lemonsqueezy",
+        "configured": any(urls.values()),
+        "singleUrl": urls["single"],
+        "passUrl": urls["pass30"],
+        "urls": urls,
+    }
+
+
 PAYAPP_API_URL = "https://api.payapp.kr/oapi/v2"
 KST = timezone(timedelta(hours=9))
 
@@ -368,13 +435,14 @@ def report_identity():
     return session_id, reporter_hash, ip_hash, new_session
 
 
-def community_context(result, mode, text="", include_detail=True):
+def community_context(result, mode, text="", include_detail=True, lang="ko"):
     """판독 결과에서 의심 번호·링크를 추출해 제보 DB와 대조하고 신고서 초안을 만든다."""
+    lang_key = normalize_lang(lang)
     suspects = scam_reports.extract_suspects(text, result)
     community = scam_reports.lookup_community(db_path(), suspects)
     suspects = scam_reports.attach_community(suspects, community)
     guide = scam_reports.build_report_guide(
-        result, mode, suspects, include_detail=include_detail, community=community
+        result, mode, suspects, include_detail=include_detail, community=community, lang=lang_key
     )
     return {
         "suspects": suspects,
@@ -390,7 +458,7 @@ PENDING_TTL = 60 * 60
 
 
 
-def store_pending(result: dict, mode: str, text: str = "") -> str:
+def store_pending(result: dict, mode: str, text: str = "", lang: str = "ko") -> str:
     scan_id = secrets.token_urlsafe(18)
     now = time.time()
     with _PENDING_LOCK:
@@ -406,6 +474,7 @@ def store_pending(result: dict, mode: str, text: str = "") -> str:
             "mode": mode,
             # 아주 긴 붙여넣기도 메모리에 그대로 두지 않는다(신고서 초안용 추출에만 쓰인다).
             "text": str(text or "")[:20000],
+            "lang": normalize_lang(lang),
             "ts": now,
         }
     return scan_id
@@ -576,6 +645,14 @@ _ORDER_COLUMNS = {
 
 
 # ---------------------------------------------------------------- AI 분석
+LANG_KEYS = ("ko", "en", "ja")
+
+
+def normalize_lang(value) -> str:
+    """판독 언어(ko/en/ja)를 맞춘다. 브라우저가 보내는 값도 받아 준다."""
+    return scam_reports.normalize_lang(value)
+
+
 SCHEMA_HINT = """
 반드시 아래 JSON 형식만 출력하라(코드블록·설명 문장 금지):
 {
@@ -595,6 +672,50 @@ SCHEMA_HINT = """
 한국어로, 근거는 사진·텍스트에서 실제로 확인한 내용만 써라. 추측이면 "추정"이라고 밝혀라.
 중요 원칙(오탐 방지): 정상 서류나 정상 안내를 사칭·위조로 과잉 판정하지 마라. 변조된 도메인, 개인 계좌 송금 요구, 악성 앱/원격제어 유도, 명백한 양식 모순 등 구체적 위조·사칭 증거가 확인되지 않았다면 절대 "사칭 서류입니다" 또는 "위조되었습니다"라고 단정하지 마라.
 양식이 정상이고 뚜렷한 위험 신호가 없으면 level은 "safe"(score 0~25)로 판정하고, 파일만으로는 기관 서버 대조가 불가능해 추가 확인이 필요한 경우에는 "사칭"이라 단정하지 말고 "위조·사칭 신호는 확인되지 않았으나, 공식 홈페이지(정부24·홈택스·인터넷등기소 등)에서 문서확인번호로 최종 진위를 확인하세요"처럼 사실과 확인 한계를 구분해 안내하라.
+"""
+
+SCHEMA_HINT_EN = """
+Output ONLY the JSON object below - no code fences, no explanation, no markdown:
+{
+  "level": "danger" | "warn" | "safe",
+  "score": integer 0-100 (higher = riskier),
+  "summary": "2-3 sentence conclusion",
+  "reasons": ["one-line risk or safety signal", "..."],
+  "action": "one sentence on what to do right now",
+  "details": {
+    "verdict_line": "one-line verdict",
+    "items": [
+      {"title": "what you checked", "detail": "concrete evidence and explanation", "severity": "high" | "medium" | "low", "fix": "recommended fix or response"}
+    ],
+    "next_steps": ["step-by-step guidance", "..."]
+  }
+}
+Write every value in natural English. Use only evidence you can actually read in the photo or text; label guesses as "estimated".
+FALSE-POSITIVE GUARD (mandatory): never label a genuine document, notice, invoice or contract as "fake", "forged" or "impersonated" without concrete evidence such as a look-alike domain, a demand to pay a personal account, a malware or remote-access install, or clear contradictions in the document's own form.
+If the format is normal and no concrete risk signal is visible, set level to "safe" (score 0-25). When authenticity cannot be checked from the file alone, do not call it fake: state that no tampering signal was found and tell the user to verify the reference number on the official website (IRS Online Account, state tax portal, county recorder, the agency's own phone number, etc.).
+Do not give legal advice; describe risk and verification steps.
+"""
+
+SCHEMA_HINT_JA = """
+次のJSON形式だけを出力してください（コードブロック・説明文・Markdownは禁止）:
+{
+  "level": "danger" | "warn" | "safe",
+  "score": 0〜100の整数（大きいほど危険）,
+  "summary": "結論を2〜3文で",
+  "reasons": ["危険・安全のサインを一行で", "..."],
+  "action": "今すぐ取るべき行動を一文で",
+  "details": {
+    "verdict_line": "一行の総評",
+    "items": [
+      {"title": "確認した項目", "detail": "具体的な根拠と説明", "severity": "high" | "medium" | "low", "fix": "推奨する修正・対応"}
+    ],
+    "next_steps": ["段階的な行動手順", "..."]
+  }
+}
+すべての値は自然な日本語で書いてください。根拠は写真・テキストから実際に読み取れた内容だけにし、推測は「推定」と明記してください。
+誤判定の防止（必須）：真正な書類・通知・請求書・契約書を、なりすましや偽造と断定しないでください。正規ドメインに似せた偽ドメイン、個人名義口座への振込要求、アプリ・遠隔操作ツールの導入誘導、様式上の明確な矛盾といった具体的な証拠がある場合に限ります。
+様式が正常で明確な危険サインがない場合は level を "safe"（score 0〜25）にしてください。画像だけでは真偽を確認できない場合は偽物と断定せず、「改ざん・なりすましのサインは確認できませんでした。公式サイト（国税庁・e-Tax・自治体の窓口・法務局など）や書類に記載の代表電話で文書番号を照合してください」と、事実と確認の限界を分けて案内してください。
+法律相談として断定的な助言はせず、リスクと確認手順を示してください。
 """
 
 PROMPTS = {
@@ -659,9 +780,181 @@ PROMPTS = {
     ),
 }
 
+PROMPTS_EN = {
+    "smishing": (
+        "You are a smishing and phishing analyst for US, UK, Canadian and Australian message traffic. "
+        "Read the SMS/email/chat screenshot and check each of these in turn: sender (shortcode, 10-digit number, spoofed brand name, "
+        "a display name that does not match the sender ID), every link and domain, payment demands, credential-harvesting steps, "
+        "and impersonation of a bank, carrier, tax authority or government agency.\n"
+        "(1) Common scams: USPS/UPS/FedEx/DHL 'redelivery fee' or 'address incomplete'; unpaid toll (E-ZPass, SunPass, FasTrak); "
+        "IRS or state tax refund/back-taxes; Social Security suspension; Amazon/Apple/PayPal 'account locked' or 'payment declined'; "
+        "bank fraud alerts that lead off-app; unpaid invoice or e-signature links; package held at customs; job offer texts; "
+        "family-emergency 'new number' texts.\n"
+        "(2) Links: look-alike domains of the real brand (usps-redelivery.com, fedex-track.co), typo-squatting, extra hyphens, "
+        "unusual TLDs (.top, .xyz, .click, .info, .site), URL shorteners, cloud-storage or form links that collect card data, "
+        "and any page that asks to log in outside the brand's real domain.\n"
+        "(3) Payment: gift cards, Zelle/Venmo/Cash App/PayPal friends-and-family to a stranger, crypto, wire, or cash-by-mail; "
+        "payment to a personal name instead of a business.\n"
+        "(4) Credentials and devices: requests for one-time passcodes, card numbers or SSN, remote-access apps "
+        "(AnyDesk, TeamViewer, QuickSupport), 'install this profile/APK', or 'call this number immediately'.\n"
+        "(5) Authority pressure: arrest, deportation, account seizure, service cut-off, or a deadline measured in minutes.\n"
+        "Judge links by how closely they mimic the official domain, and put every link or domain in details.items as a "
+        "'Link / domain' item. Put actionable steps and the official reporting route (reportfraud.ftc.gov, ic3.gov, the bank's "
+        "published fraud line) in next_steps."
+    ),
+    "trade": (
+        "You are a marketplace and gig-work scam analyst for Facebook Marketplace, Craigslist, OfferUp, eBay, Etsy, Instagram DMs, "
+        "Discord and Telegram. Compare the conversation or listing with these patterns one by one.\n"
+        "(1) Fake payment proof: screenshots of a Zelle/Venmo/Cash App/PayPal transfer, 'payment pending' or 'funds on hold', "
+        "an emailed 'payment received' notice that did not come from the payment provider, overpayment plus 'refund the difference', "
+        "or pressure to move the deal off-platform to email or text.\n"
+        "(2) Upfront money: a deposit or booking fee before viewing the item, a 'shipping fee' paid to a third party, "
+        "gift cards, crypto, wire transfer, cash by mail, or a courier 'insurance' charge.\n"
+        "(3) Identity props: photos of a driver's licence, business licence, passport or bank statement offered as proof of trust, "
+        "'verified seller' claims that cannot be checked, or a video call refused.\n"
+        "(4) Remote job and gig scams: task or 'app rating' jobs on Telegram/WhatsApp, commission refunds, a training or equipment fee, "
+        "a cheque to deposit and forward (fake-cheque overpayment), reshipping packages, money-mule or 'buy items with our funds' work, "
+        "interviews held only in chat, or pay far above market.\n"
+        "(5) Fake escrow or 'buyer protection': a look-alike site that is not on the platform's real domain, or a link that asks for "
+        "card details to 'release' the payment.\n"
+        "Use only wording, amounts, account numbers and domains that are actually visible; mark anything inferred as 'estimated'. "
+        "details.items should include 'Payment / escrow link', 'Upfront payment request', 'Identity or document signals' and "
+        "'Job / gig structure'. next_steps: stop the deal, verify only inside the platform app, never accept or refund an overpayment, "
+        "keep the chat as evidence, and report to the platform and (US) reportfraud.ftc.gov or ic3.gov."
+    ),
+    "realestate": (
+        "You are a rental and lease fraud reviewer for the US, UK, Canada and Australia. Read the listing, lease, application or "
+        "property record and check these in order.\n"
+        "(1) Ownership and record: the owner of record against the person asking for money, liens or mortgage, power of attorney, "
+        "trust or company ownership, and any sign the deed or record was edited.\n"
+        "(2) Listing red flags: rent far below market, 'the owner is overseas or deployed, so the unit cannot be shown', keys by mail, "
+        "an application fee before viewing, deposit by Zelle/wire/gift card, 'pay today and the first month is free', and urgency.\n"
+        "(3) Lease terms: deposit and its return conditions, non-refundable cleaning or administrative fees, automatic renewal, "
+        "early-termination penalties, landlord entry rights, repairs shifted to the tenant, a waiver of habitability or repair duties, "
+        "and arbitration or venue clauses that remove the tenant's rights.\n"
+        "(4) Who you are dealing with: the agent's licence number checkable with the state real estate board, the company registration, "
+        "and whether the email domain matches the company's real domain.\n"
+        "(5) False-positive guard: a normal lease or property record with consistent names, standard fees and a licensed agent is not "
+        "'forged'. If the record cannot be verified from the image alone, say so plainly and tell the user to check the county recorder "
+        "or land registry, or to call the number published on the agent's or landlord's official site."
+    ),
+    "contract": (
+        "You are a contract reviewer for employment, freelance, NDA, SOW, vendor and SaaS agreements. Read it clause by clause and "
+        "flag: unilateral termination or suspension rights, excessive penalties or liquidated damages, one-sided indemnity, "
+        "IP assignment that reaches beyond the work delivered, non-compete or non-solicit scope and duration, auto-renewal, "
+        "payment terms (net-60/net-90, 'paid when paid', unilateral set-off), scope creep and 'other duties as assigned', "
+        "confidentiality that blocks the contractor's own portfolio, jurisdiction or arbitration venue, class-action waiver, "
+        "and clauses that shift legal compliance (tax, GDPR, insurance) onto the contractor.\n"
+        "details.items should give the clause (short quote), the problem, and a suggested replacement wording in fix. "
+        "Say plainly when a clause is common and acceptable so the user is not pushed to renegotiate normal terms."
+    ),
+    "official": (
+        "You are a document authenticity analyst for official notices: IRS and state tax, DMV, court, Social Security, Medicare, "
+        "utility, toll, jury duty, immigration, fines, and refund or stimulus notices. Read the notice and check:\n"
+        "(1) Issuer: agency name, seal or logo, notice or reference number, issue date, issuing office, and the phone number printed "
+        "on the document against the agency's published number; the domain must be the agency's real .gov domain.\n"
+        "(2) Links and QR codes: non-.gov domains, typo-squatted .gov names, shorteners, 'install this app/profile/APK', or a page that "
+        "asks for an SSN, card number or bank login.\n"
+        "(3) What is demanded: payment to a personal account, gift cards, crypto, card or bank credentials, remote-access software, "
+        "a threat of arrest, deportation, licence suspension or asset seizure, or a refund/settlement used as bait for personal data.\n"
+        "(4) Compare with real procedure: the IRS and state agencies send notices by mail and publish balances in official portals "
+        "(IRS Online Account, state tax portal); they do not collect payment through a text link, gift card or a call-back number.\n"
+        "(5) False-positive guard (mandatory): do not call a genuine notice 'fake' or 'impersonated' without concrete evidence. "
+        "If the issuer, reference number, official domain and payment method are consistent and there is no personal-account demand, "
+        "unofficial link or app install, set level to 'safe' (score 0-25) and say that no tampering signal was found, and that the "
+        "reference number should be confirmed on the agency's own site or phone line before acting."
+    ),
+}
+
+PROMPTS_JA = {
+    "smishing": (
+        "あなたは日本国内のスミッシング・フィッシング判定の専門家です。SMS・メール・LINEのスクリーンショットを読み、"
+        "送信者、本文中のリンクとドメイン、QRコード、支払い要求、認証情報の要求、公的機関・企業のなりすましを一つずつ確認してください。\n"
+        "(1) よくある手口：ヤマト運輸・佐川急便・日本郵便の「不在通知」「再配達」「住所不備」、ETC・高速道路の未納料金、"
+        "国税庁・税務署の「滞納」「還付金」、日本年金機構の「年金の未納」、三菱UFJ銀行・三井住友銀行・ゆうちょ銀行・PayPay・"
+        "楽天・Amazon・Appleの「アカウント停止」「本人確認」、えきねっと・メルカリの偽通知、裁判所・警察を名乗る呼び出し。\n"
+        "(2) リンク：正規ドメイン（kuronekoyamato.co.jp、sagawa-exp.co.jp、japanpost.jp、nta.go.jp、npa.go.jp、各銀行の公式ドメイン）"
+        "との類似・綴り違い、余分なハイフン、.top/.xyz/.click/.info などの不自然なTLD、短縮URL、クラウドストレージやフォームへの誘導、"
+        "公式アプリ以外のログイン画面。\n"
+        "(3) 支払い：Amazonギフトカード・iTunesカードなどの電子マネー、暗号資産、個人名義口座への振込、現金書留の要求、"
+        "「本日中に支払えば割引」などの即時圧力。\n"
+        "(4) 認証情報・端末：ワンタイムパスワード、口座番号・暗証番号、マイナンバー、カード情報の入力要求、"
+        "遠隔操作アプリ（AnyDesk・TeamViewer・QuickSupport）やプロファイル/APKのインストール誘導、「今すぐ電話してください」。\n"
+        "(5) 公的機関のなりすまし：警察・裁判所・市区町村・年金事務所を名乗る督促や呼び出し、逮捕・差押え・強制退去を示唆する文言。\n"
+        "リンクは公式ドメインとの類似度で評価し、URLがあれば details.items に「リンク／ドメイン」の項目として分けて入れてください。"
+        "next_steps には取引・操作を止める手順と、公式の相談先（警察相談専用電話 #9110、消費者ホットライン 188、金融機関の公式窓口）を入れてください。"
+    ),
+    "trade": (
+        "あなたはフリマアプリ・ネットオークション・副業詐欺の判定の専門家です。メルカリ、Yahoo!フリマ、ラクマ、ジモティー、"
+        "X（旧Twitter）のDM、LINE、Instagram、Telegramのやり取りや募集文を読み、次の手口と一つずつ照合してください。\n"
+        "(1) 偽の決済・送金：メルカリの「あんしん決済」やYahoo!かんたん決済を装った外部リンク、偽の購入完了画面、"
+        "「入金確認済み」の偽スクリーンショット、アプリ外での直接送金（PayPay送金・銀行振込・電子マネー）への誘導、"
+        "「受け取り評価後に返金する」という過払いの申し出。\n"
+        "(2) 先払い要求：商品を見せる前の入金要求、送料・予約金・手数料・保証金の先払い、口座番号だけを先に送る手口、"
+        "コンビニでの電子マネー購入を求める手口。\n"
+        "(3) 身分の偽装：本人確認書類・運転免許証・事業者登録の画像を信用材料として出す行為、その加工の可能性、"
+        "「本人確認済み」など確認できない表示。\n"
+        "(4) 副業・アルバイト詐欺：LINEやTelegramへの誘導、専用アプリでの「タスク」「レビュー」「商品モニター」、"
+        "報酬の出金に手数料・保証金・税金を要求する手口、高額報酬の保証、闇バイト（「高額日払い」「受け子」「荷物の受け取り」）、"
+        "暗号資産・FX・投資助言への勧誘。\n"
+        "(5) 偽の「あんしん」「保証」サイト：プラットフォームの公式ドメインではない決済・補償ページ。\n"
+        "画面に実際に書かれている文言・金額・口座・ドメインだけを根拠にし、推測は「推定」と明記してください。"
+        "details.items には「決済リンク／ドメイン」「先払い・送金要求」「身分・書類の偽装サイン」「副業の仕組み」を入れ、"
+        "next_steps には取引を止める手順、プラットフォーム内での確認、消費生活センター（188）・警察（#9110）への相談を入れてください。"
+    ),
+    "realestate": (
+        "あなたは日本の賃貸・不動産契約の審査の専門家です。賃貸借契約書、重要事項説明書、募集図面、登記簿（全部事項証明書）、"
+        "建物図面を読み、次の点を確認してください。\n"
+        "(1) 権利関係：登記名義人と契約相手の一致、抵当権・仮差押え・差押え・信託登記・借地権、登記簿の加工痕や不自然な記載。\n"
+        "(2) 契約条件：敷金・礼金・仲介手数料・保証会社・火災保険・鍵交換費用・クリーニング費用・抗菌施工費などの初期費用、"
+        "原状回復の範囲、特約（退去時の違約金、24時間サポートの必須加入、敷金償却、解約予告期間）、自動更新。\n"
+        "(3) 相手方：宅地建物取引士の記名押印、免許番号（国土交通大臣・都道府県知事免許）、法人の登記、"
+        "メールアドレスのドメインが会社の正式ドメインと一致するか。\n"
+        "(4) 手口：相場より極端に安い、「内見不可」「海外在住の大家」「鍵は郵送」、契約前に振込を急がせる（個人名義口座・電子マネー）、"
+        "申込みフォームで個人情報を先に取得する手口、SNSのDMだけで契約を進める手口。\n"
+        "(5) 誤判定の防止：形式が整い、金額や名義に矛盾がない契約書を「偽造」と断定しないでください。"
+        "登記の真偽は画像だけでは確認できないため、法務局の登記情報提供サービスや不動産会社の公式窓口で確認するよう案内してください。"
+    ),
+    "contract": (
+        "あなたは契約書レビューの専門家です。雇用契約・業務委託契約・秘密保持契約（NDA）・売買契約・利用規約・"
+        "下請契約を条項ごとに読み、次の点を指摘してください：一方的な解除・停止権、過大な違約金や損害賠償、責任の押し付け、"
+        "著作権・知的財産権の過度な譲渡、競業避止・引き抜き禁止の範囲と期間、自動更新、支払条件（月末締め翌々月払い・"
+        "出来高払い・相殺条項）、業務範囲の曖昧さ、秘密保持が自身の実績公開まで妨げる条項、管轄裁判所・仲裁、"
+        "下請法・労働基準法・個人情報保護法などの法令違反のおそれ。\n"
+        "details.items には条項の原文（短い引用）、問題点、修正案（fix）を入れてください。"
+        "一般的で妥当な条項はその旨を明記し、不要な再交渉を促さないようにしてください。"
+    ),
+    "official": (
+        "あなたは公的書類の真偽判定の専門家です。国税庁・税務署、法務局・裁判所、警察、市区町村、日本年金機構、"
+        "自動車税・軽自動車税、ETC利用照会、督促状・催告書・差押予告・還付通知を読み、なりすましの有無を判定してください。\n"
+        "(1) 発信元：機関名・庁名・公印・文書番号・発信日・担当部署・代表電話番号が実在の様式と合っているか、"
+        "書類に書かれた番号が公式の代表番号と一致するか、ドメインが go.jp の正式なものか。\n"
+        "(2) リンク・QR：go.jp 以外のドメイン、go.jp の綴り違い、短縮URL、アプリのインストール（APK・プロファイル）誘導、"
+        "e-Tax・eLTAX・マイナポータル以外の経路への誘導。\n"
+        "(3) 要求内容：個人名義口座への振込、電子マネー・暗号資産での納付、口座番号・暗証番号・マイナンバー・カード情報の入力要求、"
+        "遠隔操作アプリ、差押え・逮捕・強制退去などの即時圧力、還付金を餌にした情報入力。\n"
+        "(4) 実際の手続きとの照合：国税・地方税の督促は書面または公式ポータルで行われ、SMSのリンクから支払わせることはありません。"
+        "この違いを判断の基準にしてください。\n"
+        "(5) 誤判定の防止（必須）：実際の国税・地方税・裁判所・年金の通知を「偽物」と断定しないでください。"
+        "機関名・文書番号・公印・公式ドメイン・正規の納付方法に矛盾がなく、個人口座への振込や非公式リンク、アプリ導入の誘導といった"
+        "明確な証拠がない場合は level を \"safe\"（score 0〜25）とし、「様式上の危険サインは見つかりませんでした。"
+        "国税庁・自治体の公式サイトや書類に記載の代表電話で文書番号を確認してください」と案内してください。"
+    ),
+}
+
+PROMPT_SETS = {"ko": PROMPTS, "en": PROMPTS_EN, "ja": PROMPTS_JA}
+SCHEMA_HINTS = {"ko": SCHEMA_HINT, "en": SCHEMA_HINT_EN, "ja": SCHEMA_HINT_JA}
+
+# 입력 텍스트 라벨도 언어에 맞춘다.
+INPUT_LABELS = {"ko": "[입력 텍스트]", "en": "[Input text]", "ja": "[入力テキスト]"}
+
 # 견적서 판독은 중고거래·부업 사기 판독으로 대체했다. 예전 화면·링크·테스트가 보내는 "quote"는
 # 같은 판독을 받도록 trade로 이어 준다.
 MODE_ALIASES = {"quote": "trade", "estimate": "trade", "used": "trade", "job": "trade"}
+
+
+def prompts_for(lang) -> dict:
+    return PROMPT_SETS.get(normalize_lang(lang), PROMPTS)
 
 
 def normalize_mode(mode) -> str:
@@ -669,6 +962,110 @@ def normalize_mode(mode) -> str:
     key = str(mode or "").strip().lower()
     key = MODE_ALIASES.get(key, key)
     return key if key in PROMPTS else ""
+
+
+def build_content(mode: str, text: str, images, source_note: str = "", lang: str = "ko"):
+    lang_key = normalize_lang(lang)
+    prompts = PROMPT_SETS[lang_key]
+    prompt = prompts.get(normalize_mode(mode) or "smishing", prompts["smishing"]) + "\n" + SCHEMA_HINTS[lang_key]
+    if source_note:
+        prompt += "\n\n" + source_note
+    if text:
+        prompt += f"\n\n{INPUT_LABELS[lang_key]}\n{text}"
+    content = [{"type": "text", "text": prompt}]
+    for image_url in normalize_images(images):
+        content.append({"type": "image_url", "image_url": {"url": image_url, "detail": "high"}})
+    return content
+
+
+# 화면에 그대로 나가는 안내 문구도 언어별로 준다(ko는 기존 문구 그대로).
+MESSAGES = {
+    "ko": {
+        "empty_input": "사진이나 PDF 파일을 올리거나 내용을 입력해 주세요.",
+        "scan_expired": "이전 판독 결과가 만료되었습니다. 사진이나 PDF를 다시 올려 주세요.",
+        "payment_required": "무료 맛보기를 이미 사용하셨어요. 정밀 리포트를 열려면 이용권이 필요합니다.",
+        "file_too_large": "파일이 너무 큽니다. 사진은 10MB, PDF는 15MB 이하로 올려 주세요.",
+        "openai_missing": "OPENAI_API_KEY 환경변수가 설정되지 않았습니다.",
+        "ai_connect": "AI 서버 연결 실패: {detail}",
+        "ai_quota": "AI 판독량이 일시적으로 소진되었습니다. 잠시 뒤 다시 시도해 주세요.",
+        "ai_auth": "AI 서비스 키 인증에 실패했습니다. 관리자에게 알려 주세요.",
+        "ai_rate": "요청이 몰려 잠시 지연되고 있습니다. 30초 뒤 다시 시도해 주세요.",
+        "ai_image": "이미지를 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.",
+        "ai_down": "AI 서버가 잠시 응답하지 않습니다. 잠시 뒤 다시 시도해 주세요.",
+        "ai_generic": "AI 분석에 실패했습니다. 입력 내용을 확인하고 다시 시도해 주세요.",
+        "ai_parse": "AI 응답을 해석하지 못했습니다. 다시 시도해 주세요.",
+        "ai_format": "AI 응답 형식이 올바르지 않습니다.",
+    },
+    "en": {
+        "empty_input": "Upload a photo or PDF, or paste the text you want checked.",
+        "scan_expired": "That earlier check has expired. Please upload the photo or PDF again.",
+        "payment_required": "Your free preview has already been used. Choose a pass to open the full report.",
+        "file_too_large": "That file is too large. Please upload a photo under 10 MB or a PDF under 15 MB.",
+        "openai_missing": "The AI service key is not configured.",
+        "ai_connect": "Could not reach the AI service: {detail}",
+        "ai_quota": "The AI service is temporarily out of capacity. Please try again shortly.",
+        "ai_auth": "AI service authentication failed. Please contact the administrator.",
+        "ai_rate": "Too many requests right now. Please try again in 30 seconds.",
+        "ai_image": "The image could not be read. Please try a different photo.",
+        "ai_down": "The AI service is not responding. Please try again shortly.",
+        "ai_generic": "The analysis failed. Please check your input and try again.",
+        "ai_parse": "The AI response could not be read. Please try again.",
+        "ai_format": "The AI returned an unexpected format.",
+    },
+    "ja": {
+        "empty_input": "写真またはPDFをアップロードするか、判定したい文章を貼り付けてください。",
+        "scan_expired": "以前の判定結果は期限切れです。写真またはPDFをもう一度アップロードしてください。",
+        "payment_required": "無料プレビューはすでに使用済みです。詳細レポートを見るには利用券が必要です。",
+        "file_too_large": "ファイルが大きすぎます。写真は10MB、PDFは15MB以下にしてください。",
+        "openai_missing": "AIサービスのキーが設定されていません。",
+        "ai_connect": "AIサービスに接続できませんでした：{detail}",
+        "ai_quota": "AIの判定枠が一時的に不足しています。しばらくしてからもう一度お試しください。",
+        "ai_auth": "AIサービスの認証に失敗しました。管理者にご連絡ください。",
+        "ai_rate": "アクセスが集中しています。30秒ほどおいてからもう一度お試しください。",
+        "ai_image": "画像を読み取れませんでした。別の写真でお試しください。",
+        "ai_down": "AIサーバーが応答していません。しばらくしてからもう一度お試しください。",
+        "ai_generic": "判定に失敗しました。入力内容を確認して再度お試しください。",
+        "ai_parse": "AIの応答を解釈できませんでした。もう一度お試しください。",
+        "ai_format": "AIの応答形式が正しくありません。",
+    },
+}
+
+
+# PDF 판독 오류도 언어별로 안내한다(코드 기준).
+PDF_MESSAGES = {
+    "en": {
+        "pdf_invalid": "We could not read that PDF. Please choose the file again.",
+        "pdf_empty": "That PDF has no readable pages. Please choose another file or take a photo of the screen.",
+        "pdf_locked": "That PDF is password protected. Please unlock it or upload a photo of the screen.",
+        "pdf_too_large": "That PDF is too large. Please upload 15 MB or less, or split out the pages you need.",
+        "pdf_too_many_pages": "A PDF can be up to 10 pages at a time. Please split out the pages you need.",
+        "pdf_unavailable": "PDF reading is temporarily unavailable. Please upload a photo or try again shortly.",
+        "pdf_unreadable": "Something went wrong while reading the PDF. Please try another file.",
+    },
+    "ja": {
+        "pdf_invalid": "PDFを読み取れませんでした。ファイルを選び直してください。",
+        "pdf_empty": "読み取れるページがないPDFです。別のファイルを選ぶか、画面を写真で撮ってアップロードしてください。",
+        "pdf_locked": "パスワードが設定されたPDFです。ロックを解除するか、画面を写真で撮ってアップロードしてください。",
+        "pdf_too_large": "PDFが大きすぎます。15MB以下にしてください。必要なページだけに分けてのアップロードも可能です。",
+        "pdf_too_many_pages": "PDFは一度に最大10ページまで判定できます。必要なページだけに分けてアップロードしてください。",
+        "pdf_unavailable": "PDFの読み取りを一時的に利用できません。写真でアップロードするか、しばらくしてからお試しください。",
+        "pdf_unreadable": "PDFの読み取り中に問題が発生しました。別のPDFでお試しください。",
+    },
+}
+
+
+def pdf_message(lang, code, fallback) -> str:
+    table = PDF_MESSAGES.get(normalize_lang(lang)) or {}
+    return table.get(code) or fallback
+
+
+def msg(lang, key, **kwargs) -> str:
+    table = MESSAGES.get(normalize_lang(lang)) or MESSAGES["ko"]
+    text = table.get(key) or MESSAGES["ko"].get(key) or key
+    try:
+        return text.format(**kwargs) if kwargs else text
+    except (KeyError, IndexError):
+        return text
 
 
 MAX_TOKENS = 2000
@@ -882,18 +1279,6 @@ def normalize_images(images) -> list:
     return out
 
 
-def build_content(mode: str, text: str, images, source_note: str = ""):
-    prompt = PROMPTS.get(normalize_mode(mode) or "smishing", PROMPTS["smishing"]) + "\n" + SCHEMA_HINT
-    if source_note:
-        prompt += "\n\n" + source_note
-    if text:
-        prompt += f"\n\n[입력 텍스트]\n{text}"
-    content = [{"type": "text", "text": prompt}]
-    for image_url in normalize_images(images):
-        content.append({"type": "image_url", "image_url": {"url": image_url, "detail": "high"}})
-    return content
-
-
 def parse_model_json(raw: str) -> dict:
     raw = (raw or "").strip()
     if raw.startswith("```"):
@@ -908,10 +1293,11 @@ def parse_model_json(raw: str) -> dict:
         raise
 
 
-def run_analysis(mode: str, text: str, images=None, source_note: str = ""):
+def run_analysis(mode: str, text: str, images=None, source_note: str = "", lang: str = "ko"):
     """(result, None) 또는 (None, (message, status)). images는 str 또는 data URL 목록."""
+    lang_key = normalize_lang(lang)
     if not openai_key():
-        return None, ("OPENAI_API_KEY 환경변수가 설정되지 않았습니다.", 500)
+        return None, (msg(lang_key, "openai_missing"), 500)
     try:
         r = requests.post(
             "https://api.openai.com/v1/chat/completions",
@@ -922,14 +1308,14 @@ def run_analysis(mode: str, text: str, images=None, source_note: str = ""):
             json={
                 "model": "gpt-4o-mini",
                 "response_format": {"type": "json_object"},
-                "messages": [{"role": "user", "content": build_content(mode, text, images, source_note)}],
+                "messages": [{"role": "user", "content": build_content(mode, text, images, source_note, lang_key)}],
                 "max_tokens": MAX_TOKENS,
                 "temperature": 0.2,
             },
             timeout=60,
         )
     except requests.RequestException as exc:
-        return None, (f"AI 서버 연결 실패: {exc}", 502)
+        return None, (msg(lang_key, "ai_connect", detail=exc), 502)
 
     if r.status_code != 200:
         try:
@@ -940,24 +1326,24 @@ def run_analysis(mode: str, text: str, images=None, source_note: str = ""):
         etype = str(err.get("type") or "")
         detail = str(err.get("message") or "")
         if code in ("credit_balance_exhausted", "insufficient_quota") or etype == "insufficient_quota":
-            return None, ("AI 판독량이 일시적으로 소진되었습니다. 잠시 뒤 다시 시도해 주세요.", 503)
+            return None, (msg(lang_key, "ai_quota"), 503)
         if r.status_code == 401:
-            return None, ("AI 서비스 키 인증에 실패했습니다. 관리자에게 알려 주세요.", 503)
+            return None, (msg(lang_key, "ai_auth"), 503)
         if r.status_code == 429:
-            return None, ("요청이 몰려 잠시 지연되고 있습니다. 30초 뒤 다시 시도해 주세요.", 503)
+            return None, (msg(lang_key, "ai_rate"), 503)
         if r.status_code == 400 and ("image" in detail.lower() or "base64" in detail.lower()):
-            return None, ("이미지를 읽지 못했습니다. 다른 사진으로 다시 시도해 주세요.", 400)
+            return None, (msg(lang_key, "ai_image"), 400)
         if r.status_code >= 500:
-            return None, ("AI 서버가 잠시 응답하지 않습니다. 잠시 뒤 다시 시도해 주세요.", 502)
-        return None, ("AI 분석에 실패했습니다. 입력 내용을 확인하고 다시 시도해 주세요.", 502)
+            return None, (msg(lang_key, "ai_down"), 502)
+        return None, (msg(lang_key, "ai_generic"), 502)
     try:
         raw = r.json()["choices"][0]["message"]["content"]
         result = parse_model_json(raw)
     except (ValueError, KeyError, TypeError, IndexError):
-        return None, ("AI 응답을 해석하지 못했습니다. 다시 시도해 주세요.", 502)
+        return None, (msg(lang_key, "ai_parse"), 502)
 
     if not isinstance(result, dict):
-        return None, ("AI 응답 형식이 올바르지 않습니다.", 502)
+        return None, (msg(lang_key, "ai_format"), 502)
 
     result.setdefault("level", "warn")
     if result["level"] not in ("danger", "warn", "safe"):
@@ -1061,22 +1447,22 @@ def health():
 
 @app.errorhandler(413)
 def payload_too_large(_err):
+    lang = normalize_lang(request.args.get("lang") or request.accept_languages.best_match(list(LANG_KEYS)))
     return json_response(
-        {
-            "ok": False,
-            "code": "file_too_large",
-            "error": "파일이 너무 큽니다. 사진은 10MB, PDF는 15MB 이하로 올려 주세요.",
-        },
+        {"ok": False, "code": "file_too_large", "error": msg(lang, "file_too_large")},
         413,
     )
 
 
 @app.get("/api/config")
 def config():
+    lang = normalize_lang(request.args.get("lang"))
     eligible = first_purchase_eligible()
     return json_response(
         {
             "ok": True,
+            "lang": lang,
+            "langs": list(LANG_KEYS),
             "payappConfigured": payapp_configured(),
             "aiConfigured": bool(openai_key()),
             "trialAvailable": not trial_used(),
@@ -1090,9 +1476,81 @@ def config():
                 "supported": fitz is not None,
             },
             "pricing": _pricing(),
+            # 해외(영어·일본어) 결제용: USD/JPY 가격표와 체크아웃 링크 설정 상태.
+            "globalPricing": {
+                code: global_pricing(code, first_eligible=eligible) for code in ("en", "ja")
+            },
+            "globalCheckout": global_checkout(),
+            "globalComingSoon": GLOBAL_COMING_SOON,
             "pass": pass_status(verify_token(request_pass_token())),
         }
     )
+
+
+@app.get("/api/global/checkout")
+@app.post("/api/global/checkout")
+def global_checkout_route():
+    """해외 결제 체크아웃 주소를 돌려준다. 설정 전이면 '준비 중 + 무료 맛보기' 안내만 한다."""
+    data = request.get_json(silent=True) if request.method == "POST" else {}
+    data = data if isinstance(data, dict) else {}
+    lang = normalize_lang(data.get("lang") or request.args.get("lang"))
+    plan = normalize_plan(data.get("plan") or request.args.get("plan"))
+    if lang == "ko":
+        return json_response(
+            {
+                "ok": False,
+                "code": "ko_uses_payapp",
+                "error": "한국어 화면은 페이앱 결제를 사용합니다.",
+                "pricing": _pricing(),
+            },
+            400,
+        )
+    if not plan:
+        return json_response(
+            {"ok": False, "code": "invalid_plan", "error": "Choose a plan first."}, 400
+        )
+    checkout = global_checkout()
+    url = checkout["urls"].get(plan) or ""
+    price = global_pricing(lang, first_eligible=first_purchase_eligible())
+    if not url:
+        # 카드·Apple Pay 체크아웃이 아직 연결되지 않은 상태: 결제 없이 무료 맛보기만 안내한다.
+        return json_response(
+            {
+                "ok": False,
+                "code": "coming_soon",
+                "message": GLOBAL_COMING_SOON,
+                "freePreview": True,
+                "plan": plan,
+                "pricing": price,
+            }
+        )
+    return json_response(
+        {"ok": True, "plan": plan, "url": url, "provider": checkout["provider"], "pricing": price}
+    )
+
+
+@app.get("/terms")
+def terms_page():
+    return _legal_response("terms")
+
+
+@app.get("/privacy")
+def privacy_page():
+    return _legal_response("privacy")
+
+
+@app.get("/refund")
+def refund_page():
+    return _legal_response("refund")
+
+
+def _legal_response(kind: str):
+    """정책 페이지. ?lang=이 없으면 브라우저 Accept-Language를 따른다."""
+    lang = request.args.get("lang") or request.accept_languages.best_match(list(LANG_KEYS)) or "ko"
+    resp = make_response(legal.render(kind, lang), 200)
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Cache-Control"] = "public, max-age=600"
+    return resp
 
 
 @app.get("/api/pass")
@@ -1103,11 +1561,15 @@ def get_pass():
 
 @app.post("/api/analyze")
 def analyze():
-    """사진(base64)·PDF 파일·텍스트를 판독. 무료 1회는 요약만, 패스 보유 시 정밀 리포트 전체."""
+    """사진(base64)·PDF 파일·텍스트를 판독. 무료 1회는 요약만, 패스 보유 시 정밀 리포트 전체.
+
+    `lang`(ko|en|ja)을 받으면 그 언어의 프롬프트로 판독하고, 결과·신고 도우미·오류 문구도 그 언어로 돌려준다.
+    """
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         # multipart/form-data(파일 첨부)로 들어온 경우도 받아 준다.
         data = request.form.to_dict() if request.form else {}
+    lang = normalize_lang(data.get("lang") or request.args.get("lang"))
     # 예전 "quote"(견적서) 값은 trade(중고거래·부업)로 이어 받는다.
     mode = normalize_mode(data.get("mode")) or "smishing"
     text = (data.get("text") or "").strip()
@@ -1123,11 +1585,13 @@ def analyze():
         try:
             pdf_bytes = decode_pdf_payload(pdf_value)
         except PdfScanError as exc:
-            return json_response({"ok": False, "code": exc.code, "error": exc.message}, exc.status)
+            return json_response(
+                {"ok": False, "code": exc.code, "error": pdf_message(lang, exc.code, exc.message)}, exc.status
+            )
 
     if not text and not image_b64 and not pdf_bytes and not scan_id:
         return json_response(
-            {"ok": False, "code": "empty_input", "error": "사진이나 PDF 파일을 올리거나 내용을 입력해 주세요."}, 400
+            {"ok": False, "code": "empty_input", "error": msg(lang, "empty_input")}, 400
         )
 
     payload = active_pass()
@@ -1136,14 +1600,18 @@ def analyze():
     if scan_id:
         pending = peek_pending(scan_id)
         if pending:
+            pending_lang = normalize_lang(pending.get("lang") or lang)
             if payload:
                 take_pending(scan_id)
-                extras = community_context(pending["result"], pending["mode"], pending.get("text", ""))
+                extras = community_context(
+                    pending["result"], pending["mode"], pending.get("text", ""), lang=pending_lang
+                )
                 return _grant_full(payload, pending["result"], extras)
             preview = build_preview(pending["result"])
             preview["scanId"] = scan_id
             teaser = community_context(
-                pending["result"], pending["mode"], pending.get("text", ""), include_detail=False
+                pending["result"], pending["mode"], pending.get("text", ""),
+                include_detail=False, lang=pending_lang,
             )
             body = {
                 "ok": True,
@@ -1156,11 +1624,7 @@ def analyze():
         # 결제 후 돌아왔지만 임시 보관(1시간)이 지난 스캔이면 사진·PDF를 다시 받아야 한다.
         if not text and not image_b64 and not pdf_bytes:
             return json_response(
-                {
-                    "ok": False,
-                    "code": "scan_expired",
-                    "error": "이전 판독 결과가 만료되었습니다. 사진이나 PDF를 다시 올려 주세요.",
-                },
+                {"ok": False, "code": "scan_expired", "error": msg(lang, "scan_expired")},
                 410,
             )
 
@@ -1170,8 +1634,8 @@ def analyze():
             {
                 "ok": False,
                 "code": "payment_required",
-                "error": "무료 맛보기를 이미 사용하셨어요. 정밀 리포트를 열려면 이용권이 필요합니다.",
-                "paywall": {"reason": "trial_used", "pricing": _pricing()},
+                "error": msg(lang, "payment_required"),
+                "paywall": {"reason": "trial_used", "pricing": _pricing(), "lang": lang},
             },
             402,
         )
@@ -1183,7 +1647,9 @@ def analyze():
         try:
             pdf = extract_pdf(pdf_bytes)
         except PdfScanError as exc:
-            return json_response({"ok": False, "code": exc.code, "error": exc.message}, exc.status)
+            return json_response(
+                {"ok": False, "code": exc.code, "error": pdf_message(lang, exc.code, exc.message)}, exc.status
+            )
         if pdf["text"]:
             text = (text + "\n\n" + pdf["text"]).strip() if text else pdf["text"]
         images.extend(pdf["images"])
@@ -1191,28 +1657,28 @@ def analyze():
 
     if not text and not images:
         return json_response(
-            {"ok": False, "code": "empty_input", "error": "사진이나 PDF 파일을 올리거나 내용을 입력해 주세요."}, 400
+            {"ok": False, "code": "empty_input", "error": msg(lang, "empty_input")}, 400
         )
 
-    result, error = run_analysis(mode, text, images, source_note)
+    result, error = run_analysis(mode, text, images, source_note, lang)
     if error:
         message, status = error
         return json_response({"ok": False, "error": message}, status)
 
     if payload:
-        return _grant_full(payload, result, community_context(result, mode, text))
+        return _grant_full(payload, result, community_context(result, mode, text, lang=lang))
 
     # 첫 무료 맛보기
-    new_scan_id = store_pending(result, mode, text)
+    new_scan_id = store_pending(result, mode, text, lang=lang)
     preview = build_preview(result)
     preview["scanId"] = new_scan_id
     body = {
         "ok": True,
         "access": "preview",
         "preview": preview,
-        "paywall": {"reason": "trial", "pricing": _pricing()},
+        "paywall": {"reason": "trial", "pricing": _pricing(), "lang": lang},
     }
-    body.update(community_context(result, mode, text, include_detail=False))
+    body.update(community_context(result, mode, text, include_detail=False, lang=lang))
     return json_response(body, set_trial=True)
 
 

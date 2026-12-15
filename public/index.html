@@ -169,6 +169,44 @@
   .pass-chip.used { border-color: #F4DCB4; background: var(--warn-soft); color: #8A5406; }
   .pass-chip.used::before { background: var(--warn); }
 
+  .topbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .lang-switch {
+    flex: 0 0 auto;
+    display: inline-flex; align-items: center; gap: 2px;
+    padding: 3px;
+    border-radius: 999px;
+    border: 1px solid var(--line-2);
+    background: #fff;
+    box-shadow: var(--sh-1);
+  }
+  .lang-switch button {
+    border: 0; background: transparent; font: inherit;
+    font-size: 11.5px; font-weight: 700; line-height: 1;
+    color: var(--muted);
+    padding: 6px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background .18s, color .18s;
+  }
+  .lang-switch button:hover { color: var(--ink); }
+  .lang-switch button.on { background: var(--ink); color: #fff; }
+  .lang-switch button.on:hover { color: #fff; }
+  @media (max-width: 430px) {
+    .lang-switch button { padding: 5px 6px; font-size: 10.5px; }
+    .pass-chip { max-width: 34vw; }
+  }
+  .global-note {
+    margin: 2px 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    color: #0A5F57;
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .pay-refund-note a { color: inherit; text-decoration: underline; }
+
   /* ---------------------------------------------------------- 레이아웃 */
   .app-main {
     position: relative;
@@ -383,6 +421,12 @@
     .mode-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .mode-chip { font-size: 14.5px; padding: 12px 10px; }
     .mode-chip:last-child { grid-column: 1 / -1; }
+  }
+
+  html.is-global .mode-chip { font-size: 14px; padding: 13px 8px; letter-spacing: -.01em; }
+  html.is-global .mode-chip span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 720px) {
+    html.is-global .mode-chip { font-size: 13.5px; }
   }
 
   .mode-note {
@@ -1545,27 +1589,34 @@
 
 <header class="topbar">
   <div class="topbar-in">
-    <a class="brand" href="/" aria-label="세이프체크 홈">
+    <a class="brand" href="/" data-i18n-aria="brand.aria" aria-label="세이프체크 홈">
       <span class="brand-mark"><svg aria-hidden="true"><use href="#i-mark"/></svg></span>
       <span class="brand-txt">
-        <strong>세이프체크</strong>
-        <em>Safe Check</em>
+        <strong data-i18n="brand.name">세이프체크</strong>
+        <em data-i18n="brand.sub">Safe Check</em>
       </span>
     </a>
-    <button type="button" class="pass-chip" id="passChip" aria-label="이용권 상태">이용권 확인 중…</button>
+    <div class="topbar-right">
+      <button type="button" class="pass-chip" id="passChip" data-i18n-aria="pass.aria" data-i18n="pass.loading" aria-label="이용권 상태">이용권 확인 중…</button>
+      <div class="lang-switch" id="langSwitch" role="group" data-i18n-aria="lang.aria" aria-label="언어 선택">
+        <button type="button" data-lang="ko" class="on" aria-pressed="true">한국어</button>
+        <button type="button" data-lang="en" aria-pressed="false">EN</button>
+        <button type="button" data-lang="ja" aria-pressed="false">日本語</button>
+      </div>
+    </div>
   </div>
 </header>
 
 <main class="app-main">
 
   <section class="hero" aria-labelledby="heroTitle">
-    <span class="hero-tag"><svg aria-hidden="true"><use href="#i-spark"/></svg>AI 위험 판독</span>
-    <h1 id="heroTitle">스미싱부터 계약서까지<br><span class="hl">10초</span> 만에 위험 신호 확인</h1>
-    <p>문자·중고거래·부동산등기·공문서·계약서를 사진 한 장이나 PDF로 올리면 AI가 위험 신호와 근거를 짚어 드립니다.</p>
+    <span class="hero-tag"><svg aria-hidden="true"><use href="#i-spark"/></svg><span data-i18n="hero.tag">AI 위험 판독</span></span>
+    <h1 id="heroTitle" data-i18n-html="hero.title">스미싱부터 계약서까지<br><span class="hl">10초</span> 만에 위험 신호 확인</h1>
+    <p data-i18n="hero.desc">문자·중고거래·부동산등기·공문서·계약서를 사진 한 장이나 PDF로 올리면 AI가 위험 신호와 근거를 짚어 드립니다.</p>
     <div class="hero-chips">
-      <span><svg aria-hidden="true"><use href="#i-shield"/></svg>스미싱·중고거래·부동산·공문서·독소조항</span>
-      <span><svg aria-hidden="true"><use href="#i-lock"/></svg>파일은 판독 후 보관하지 않음</span>
-      <span><svg aria-hidden="true"><use href="#i-bolt"/></svg>첫 1회 무료</span>
+      <span><svg aria-hidden="true"><use href="#i-shield"/></svg><span data-i18n="hero.chip1">스미싱·중고거래·부동산·공문서·독소조항</span></span>
+      <span><svg aria-hidden="true"><use href="#i-lock"/></svg><span data-i18n="hero.chip2">파일은 판독 후 보관하지 않음</span></span>
+      <span><svg aria-hidden="true"><use href="#i-bolt"/></svg><span data-i18n="hero.chip3">첫 1회 무료</span></span>
     </div>
     <div class="hero-art" aria-hidden="true">
       <div class="art-card">
@@ -1587,36 +1638,36 @@
 
   <div class="columns">
   <div class="col-main">
-  <section class="panel" aria-label="판독기">
-    <div class="mode-chips" role="tablist" aria-label="판독 종류">
+  <section class="panel" data-i18n-aria="panel.checkerAria" aria-label="판독기">
+    <div class="mode-chips" role="tablist" data-i18n-aria="mode.tabsAria" aria-label="판독 종류">
       <button type="button" class="mode-chip active" role="tab" aria-selected="true" data-mode="smishing">
-        <svg aria-hidden="true"><use href="#i-sms"/></svg>스미싱
+        <svg aria-hidden="true"><use href="#i-sms"/></svg><span data-i18n="mode.smishing">스미싱</span>
       </button>
       <button type="button" class="mode-chip" role="tab" aria-selected="false" data-mode="trade">
-        <svg aria-hidden="true"><use href="#i-trade"/></svg>중고·부업
+        <svg aria-hidden="true"><use href="#i-trade"/></svg><span data-i18n="mode.trade">중고·부업</span>
       </button>
       <button type="button" class="mode-chip" role="tab" aria-selected="false" data-mode="realestate">
-        <svg aria-hidden="true"><use href="#i-house"/></svg>부동산·전월세
+        <svg aria-hidden="true"><use href="#i-house"/></svg><span data-i18n="mode.realestate">부동산·전월세</span>
       </button>
       <button type="button" class="mode-chip" role="tab" aria-selected="false" data-mode="contract">
-        <svg aria-hidden="true"><use href="#i-doc"/></svg>계약서
+        <svg aria-hidden="true"><use href="#i-doc"/></svg><span data-i18n="mode.contract">계약서</span>
       </button>
       <button type="button" class="mode-chip" role="tab" aria-selected="false" data-mode="official">
-        <svg aria-hidden="true"><use href="#i-stamp"/></svg>공문서·고지서
+        <svg aria-hidden="true"><use href="#i-stamp"/></svg><span data-i18n="mode.official">공문서·고지서</span>
       </button>
     </div>
-    <p class="mode-note" id="modeNote">문자 캡처·링크를 올리면 사칭·송금 요구·악성 링크 신호를 짚어 드립니다.</p>
+    <p class="mode-note" id="modeNote" data-i18n="mode.note.smishing">문자 캡처·링크를 올리면 사칭·송금 요구·악성 링크 신호를 짚어 드립니다.</p>
 
     <label class="drop" for="photoInput" id="uploadBox">
       <input type="file" id="photoInput" accept="image/*,.pdf,application/pdf">
       <span class="drop-ico"><svg aria-hidden="true"><use href="#i-upload"/></svg></span>
-      <strong>사진 또는 PDF 올리기</strong>
-      <span class="drop-sub">끌어다 놓아도 되고, PDF는 15MB · 10페이지까지 판독해요.</span>
-      <img id="previewImg" class="preview-img" alt="선택한 사진 미리보기">
+      <strong data-i18n="upload.title">사진 또는 PDF 올리기</strong>
+      <span class="drop-sub" data-i18n="upload.sub">끌어다 놓아도 되고, PDF는 15MB · 10페이지까지 판독해요.</span>
+      <img id="previewImg" class="preview-img" data-i18n-alt="upload.previewAlt" alt="선택한 사진 미리보기">
       <span class="pdf-chip" id="pdfChip">
         <span class="pdf-ico"><svg aria-hidden="true"><use href="#i-doc"/></svg></span>
-        <span class="pdf-info"><strong id="pdfName">PDF 문서</strong><em id="pdfMeta">PDF 파일</em></span>
-        <button type="button" class="pdf-clear" id="pdfClear" aria-label="선택한 PDF 지우기">
+        <span class="pdf-info"><strong id="pdfName" data-i18n="upload.pdfName">PDF 문서</strong><em id="pdfMeta" data-i18n="upload.pdfMeta">PDF 파일</em></span>
+        <button type="button" class="pdf-clear" id="pdfClear" data-i18n-aria="upload.pdfClear" aria-label="선택한 PDF 지우기">
           <svg aria-hidden="true"><use href="#i-close"/></svg>
         </button>
       </span>
@@ -1624,17 +1675,17 @@
 
     <div class="field">
       <div class="field-head">
-        <label for="textInput">텍스트로 붙여넣기</label>
-        <span class="opt">선택</span>
+        <label for="textInput" data-i18n="input.label">텍스트로 붙여넣기</label>
+        <span class="opt" data-i18n="input.opt">선택</span>
       </div>
-      <textarea id="textInput" rows="3" placeholder="문자 내용이나 수상한 링크를 붙여넣어 주세요."></textarea>
+      <textarea id="textInput" rows="3" data-i18n-ph="mode.placeholder.smishing" placeholder="문자 내용이나 수상한 링크를 붙여넣어 주세요."></textarea>
     </div>
 
     <button type="button" class="btn btn-accent btn-scan" id="analyzeBtn">
       <svg aria-hidden="true"><use href="#i-scan"/></svg>
-      <span>AI 10초 정밀 판독하기</span>
+      <span data-i18n="btn.analyze">AI 10초 정밀 판독하기</span>
     </button>
-    <p class="hint" id="trialHint">첫 1회는 무료 — 위험도·점수와 2줄 요약을 바로 확인할 수 있어요.</p>
+    <p class="hint" id="trialHint" data-i18n="hint.trial">첫 1회는 무료 — 위험도·점수와 2줄 요약을 바로 확인할 수 있어요.</p>
   </section>
 
   <section class="result" id="resultBox" aria-live="polite">
@@ -1646,13 +1697,13 @@
         </svg>
         <div class="gauge-center">
           <span id="scoreNum">0</span>
-          <small>위험도</small>
+          <small data-i18n="result.riskLabel">위험도</small>
         </div>
       </div>
       <div class="verdict-copy">
         <span class="level-pill" id="levelPill">
           <svg aria-hidden="true"><use href="#i-info"/></svg>
-          <span id="levelText">분석 대기</span>
+          <span id="levelText" data-i18n="level.waiting">분석 대기</span>
         </span>
         <p class="summary" id="resSummary"></p>
       </div>
@@ -1670,7 +1721,7 @@
 
     <div class="paywall" id="paywallBlock" hidden>
       <div class="paywall-teaser" aria-hidden="true">
-        <div class="pv-top"><span class="pv-tag">정밀 리포트</span><span class="pv-time"></span></div>
+        <div class="pv-top"><span class="pv-tag" data-i18n="paywall.tag">정밀 리포트</span><span class="pv-time"></span></div>
         <div class="pv-row">
           <span class="pv-mark high"></span>
           <div class="pv-lines"><i style="width:38%"></i><i style="width:88%"></i></div>
@@ -1686,13 +1737,13 @@
       </div>
       <div class="paywall-veil">
         <div class="lock-orb"><svg aria-hidden="true"><use href="#i-lock"/></svg></div>
-        <h3>정밀 리포트 잠김</h3>
-        <p>세부 조항별 분석 · 수정 권고안 · 링크/QR 판독 · 다음 단계 지침이 포함됩니다.</p>
+        <h3 data-i18n="paywall.title">정밀 리포트 잠김</h3>
+        <p data-i18n="paywall.desc">세부 조항별 분석 · 수정 권고안 · 링크/QR 판독 · 다음 단계 지침이 포함됩니다.</p>
         <ul class="paywall-list">
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>항목별 정밀 분석과 위험 근거</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>독소조항·특약 수정 문구</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>링크·도메인·문서번호 진위 판독</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>지금 해야 할 다음 단계 안내</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="paywall.li1">항목별 정밀 분석과 위험 근거</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="paywall.li2">독소조항·특약 수정 문구</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="paywall.li3">링크·도메인·문서번호 진위 판독</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="paywall.li4">지금 해야 할 다음 단계 안내</span></li>
         </ul>
         <div class="cta-row">
           <button type="button" class="btn btn-primary" data-plan="single">
@@ -1708,7 +1759,7 @@
       <div class="sec">
         <div class="sec-head">
           <svg aria-hidden="true"><use href="#i-shield-alert"/></svg>
-          <h3>핵심 근거</h3>
+          <h3 data-i18n="sec.reasons">핵심 근거</h3>
           <span class="cnt" id="reasonCount">0</span>
         </div>
         <ul class="reasons" id="resReasons"></ul>
@@ -1717,7 +1768,7 @@
       <div class="sec">
         <div class="sec-head">
           <svg aria-hidden="true"><use href="#i-bolt"/></svg>
-          <h3>지금 해야 할 일</h3>
+          <h3 data-i18n="sec.action">지금 해야 할 일</h3>
         </div>
         <div class="action">
           <span class="ico"><svg aria-hidden="true"><use href="#i-bolt"/></svg></span>
@@ -1728,7 +1779,7 @@
       <div class="sec" id="detailsWrap">
         <div class="sec-head">
           <svg aria-hidden="true"><use href="#i-scan"/></svg>
-          <h3>항목별 정밀 분석</h3>
+          <h3 data-i18n="sec.items">항목별 정밀 분석</h3>
           <span class="cnt" id="itemCount">0</span>
         </div>
         <div id="resItems"></div>
@@ -1737,7 +1788,7 @@
       <div class="sec" id="nextStepsWrap">
         <div class="sec-head">
           <svg aria-hidden="true"><use href="#i-check-circle"/></svg>
-          <h3>다음 단계</h3>
+          <h3 data-i18n="sec.steps">다음 단계</h3>
         </div>
         <ol class="steps" id="resSteps"></ol>
       </div>
@@ -1749,32 +1800,32 @@
       <div class="rh-head">
         <span class="rh-ico"><svg aria-hidden="true"><use href="#i-stamp"/></svg></span>
         <div>
-          <h3>공식 기관 신고 도우미</h3>
-          <p>판독 결과로 만든 신고용 요약문이에요. 복사해서 기관 양식에 붙여넣으면 됩니다.</p>
+          <h3 data-i18n="helper.title">공식 기관 신고 도우미</h3>
+          <p data-i18n="helper.desc">판독 결과로 만든 신고용 요약문이에요. 복사해서 기관 양식에 붙여넣으면 됩니다.</p>
         </div>
       </div>
-      <div class="rh-tabs" id="rhTabs" role="tablist" aria-label="신고 기관 선택"></div>
+      <div class="rh-tabs" id="rhTabs" role="tablist" data-i18n-aria="helper.tabsAria" aria-label="신고 기관 선택"></div>
       <pre class="rh-draft" id="rhDraft" tabindex="0"></pre>
       <div class="rh-actions">
         <button type="button" class="btn btn-primary" id="rhCopyBtn">
-          <svg aria-hidden="true"><use href="#i-doc"/></svg><span>신고 내용 복사</span>
+          <svg aria-hidden="true"><use href="#i-doc"/></svg><span id="rhCopyLabel" data-i18n="helper.copy">신고 내용 복사</span>
         </button>
         <a class="btn btn-ghost" id="rhLink" href="https://ecrm.police.go.kr" target="_blank" rel="noopener noreferrer">
-          <svg aria-hidden="true"><use href="#i-scan"/></svg><span>기관 사이트 열기</span>
+          <svg aria-hidden="true"><use href="#i-scan"/></svg><span id="rhLinkLabel" data-i18n="helper.open">기관 사이트 열기</span>
         </a>
       </div>
       <p class="rh-targets" id="rhTargets"></p>
       <div class="rh-report">
         <div>
-          <strong>세이프체크 사기 DB에 제보하기</strong>
-          <p>추출된 의심 번호·링크·계좌만 저장하며, 문자·서류 원문은 저장하지 않습니다.</p>
+          <strong data-i18n="helper.reportTitle">세이프체크 사기 DB에 제보하기</strong>
+          <p data-i18n="helper.reportDesc">추출된 의심 번호·링크·계좌만 저장하며, 문자·서류 원문은 저장하지 않습니다.</p>
         </div>
-        <button type="button" class="btn btn-accent" id="reportScamBtn">제보하기</button>
+        <button type="button" class="btn btn-accent" id="reportScamBtn" data-i18n="helper.reportBtn">제보하기</button>
       </div>
       <p class="rh-notice" id="rhNotice"></p>
     </section>
 
-    <p class="disclaimer" id="resDisclaimer">※ 본 분석 결과는 AI를 활용한 참고용 분석이며, 변호사법 등에 따른 법률 자문이나 공인 감정이 아닙니다. 최종 법적·재무적 결정 전 전문가의 확인을 권장합니다. 본 리포트는 법적 효력이나 최종 결정을 대신하지 않습니다.</p>
+    <p class="disclaimer" id="resDisclaimer" data-i18n="legal.disclaimer">※ 본 분석 결과는 AI를 활용한 참고용 분석이며, 변호사법 등에 따른 법률 자문이나 공인 감정이 아닙니다. 최종 법적·재무적 결정 전 전문가의 확인을 권장합니다. 본 리포트는 법적 효력이나 최종 결정을 대신하지 않습니다.</p>
   </section>
   </div>
 
@@ -1782,48 +1833,52 @@
   <section class="panel" id="pricingCard" aria-labelledby="pricingTitle">
     <div class="pricing-head">
       <svg aria-hidden="true"><use href="#i-card"/></svg>
-      <h2 id="pricingTitle">정밀 AI 판독 이용권</h2>
+      <h2 id="pricingTitle" data-i18n="pricing.title">정밀 AI 판독 이용권</h2>
     </div>
-    <p class="pricing-desc">무료 맛보기로 위험도는 확인했어요. 정밀 리포트는 아래 이용권으로 열립니다.</p>
+    <p class="pricing-desc" data-i18n="pricing.desc">무료 맛보기로 위험도는 확인했어요. 정밀 리포트는 아래 이용권으로 열립니다.</p>
     <div class="plans">
       <div class="plan">
-        <span class="plan-kind">1회</span>
-        <h3>1회 정밀 판독 리포트</h3>
-        <div class="plan-price"><strong id="singlePriceValue">1,000</strong><span>원 / 1건</span></div>
+        <span class="plan-kind" data-i18n="pricing.singleKind">1회</span>
+        <h3 data-i18n="pricing.singleTitle">1회 정밀 판독 리포트</h3>
+        <div class="plan-price"><strong id="singlePriceValue">1,000</strong><span id="singlePriceUnit" data-i18n="pricing.singleUnit">원 / 1건</span></div>
         <p class="plan-sub" id="singlePriceNote">첫 1회 특가 · 정가 <s>1,900원</s></p>
         <ul>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>사진·PDF 1건 항목별 정밀 분석</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>독소조항·특약·위장 링크 근거와 수정 문구</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>구매일로부터 30일 내 사용</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="pricing.singleLi1">사진·PDF 1건 항목별 정밀 분석</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="pricing.singleLi2">독소조항·특약·위장 링크 근거와 수정 문구</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="pricing.singleLi3">구매일로부터 30일 내 사용</span></li>
         </ul>
         <button type="button" class="btn btn-ghost" data-plan="single" id="singlePayBtn">1,000원 결제하기</button>
       </div>
       <div class="plan featured">
-        <span class="badge-best">가족에게 인기</span>
-        <span class="plan-kind">30일</span>
-        <h3>가족 안심 패스</h3>
-        <div class="plan-price"><strong id="passPriceValue">6,900</strong><span>원 / 30일</span></div>
+        <span class="badge-best" data-i18n="pricing.best">가족에게 인기</span>
+        <span class="plan-kind" data-i18n="pricing.passKind">30일</span>
+        <h3 data-i18n="pricing.passTitle">가족 안심 패스</h3>
+        <div class="plan-price"><strong id="passPriceValue">6,900</strong><span id="passPriceUnit" data-i18n="pricing.passUnit">원 / 30일</span></div>
         <ul>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>30일간 5가지 판독 무제한 (스미싱·중고·부동산·공문서·계약서)</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>부모님 문자·자녀 중고거래까지 함께 확인</li>
-          <li><svg aria-hidden="true"><use href="#i-check"/></svg>기간 내 횟수 제한 없음</li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="pricing.passLi1">30일간 5가지 판독 무제한 (스미싱·중고·부동산·공문서·계약서)</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="pricing.passLi2">부모님 문자·자녀 중고거래까지 함께 확인</span></li>
+          <li><svg aria-hidden="true"><use href="#i-check"/></svg><span data-i18n="pricing.passLi3">기간 내 횟수 제한 없음</span></li>
         </ul>
         <button type="button" class="btn btn-primary" data-plan="pass30" id="passPayBtn">6,900원 결제하기</button>
       </div>
     </div>
-    <div class="pg-status" id="pgStatus">결제 수단 연결 상태를 확인하는 중…</div>
+    <div class="pg-status" id="pgStatus" data-i18n="pg.checking">결제 수단 연결 상태를 확인하는 중…</div>
   </section>
   </aside>
   </div>
 
   <footer class="site-footer">
-    <strong>상호명:</strong> 네이키드진컴퍼니 | <strong>사업자등록번호:</strong> 155-23-01782 | <strong>대표자:</strong> 홍여진<br>
-    <strong>사업장 소재지:</strong> 서울특별시 광진구 아차산로40길 40, 2층 202호 (자양동) | <strong>통신판매업신고:</strong> 제 2025-서울광진-1204 호<br>
-    <strong>고객센터:</strong> 이메일 문의 (h_yz1314@naver.com) | <strong>호스팅 제공:</strong> Render
+    <strong data-i18n="footer.k1">상호명:</strong> <span data-i18n="footer.v1">네이키드진컴퍼니</span> |
+    <strong data-i18n="footer.k2">사업자등록번호:</strong> <span data-i18n="footer.v2">155-23-01782</span> |
+    <strong data-i18n="footer.k3">대표자:</strong> <span data-i18n="footer.v3">홍여진</span><br>
+    <strong data-i18n="footer.k4">사업장 소재지:</strong> <span data-i18n="footer.v4">서울특별시 광진구 아차산로40길 40, 2층 202호 (자양동)</span> |
+    <strong data-i18n="footer.k5">통신판매업신고:</strong> <span data-i18n="footer.v5">제 2025-서울광진-1204 호</span><br>
+    <strong data-i18n="footer.k6">고객센터:</strong> <span data-i18n="footer.v6">이메일 문의 (h_yz1314@naver.com)</span> |
+    <strong data-i18n="footer.k7">호스팅 제공:</strong> <span data-i18n="footer.v7">Render</span>
     <div class="footer-links">
-      <a onclick="openModal('terms')">이용약관</a>
-      <a onclick="openModal('privacy')">개인정보처리방침</a>
-      <a onclick="openModal('refund')">환불 및 취소 규정</a>
+      <a href="/terms" data-legal="terms" data-i18n="footer.terms">이용약관</a>
+      <a href="/privacy" data-legal="privacy" data-i18n="footer.privacy">개인정보처리방침</a>
+      <a href="/refund" data-legal="refund" data-i18n="footer.refund">환불 및 취소 규정</a>
     </div>
   </footer>
 </main>
@@ -1833,7 +1888,7 @@
   <div class="scan-card" role="status" aria-live="polite">
     <div class="scan-head">
       <span class="scan-dot"></span>
-      <span id="scanModeLabel">문서 판독 중</span>
+      <span id="scanModeLabel" data-i18n="scan.generic">문서 판독 중</span>
     </div>
     <div class="doc">
       <div class="doc-grid"></div>
@@ -1851,15 +1906,15 @@
       <div class="doc-beam"></div>
     </div>
     <div class="scan-steps" id="scanSteps">
-      <div class="scan-step" data-step="1"><span class="step-ico"></span><span>1단계 문서 구조 파싱 중…</span></div>
-      <div class="scan-step" data-step="2"><span class="step-ico"></span><span>2단계 위험 키워드 및 독소조항 대조 중…</span></div>
-      <div class="scan-step" data-step="3"><span class="step-ico"></span><span>3단계 안전 리포트 생성 중…</span></div>
+      <div class="scan-step" data-step="1"><span class="step-ico"></span><span data-i18n="scan.step1">1단계 문서 구조 파싱 중…</span></div>
+      <div class="scan-step" data-step="2"><span class="step-ico"></span><span data-i18n="scan.step2">2단계 위험 키워드 및 독소조항 대조 중…</span></div>
+      <div class="scan-step" data-step="3"><span class="step-ico"></span><span data-i18n="scan.step3">3단계 안전 리포트 생성 중…</span></div>
     </div>
     <div class="scan-prog">
       <div class="bar"><span id="scanBar"></span></div>
       <span class="scan-pct" id="scanPct">0%</span>
     </div>
-    <p class="scan-foot">이미지·PDF 내용을 AI가 직접 읽고 있어요. 보통 10~30초 걸립니다.</p>
+    <p class="scan-foot" data-i18n="scan.foot">이미지·PDF 내용을 AI가 직접 읽고 있어요. 보통 10~30초 걸립니다.</p>
   </div>
 </div>
 
@@ -1868,59 +1923,49 @@
   <div class="sheet pay-sheet" role="dialog" aria-modal="true" aria-labelledby="payModalTitle">
     <div class="sheet-grab" aria-hidden="true"></div>
     <div class="sheet-head">
-      <h3 id="payModalTitle">이용권 결제</h3>
-      <button type="button" class="sheet-close" onclick="closePayModal()" aria-label="결제 창 닫기">
+      <h3 id="payModalTitle" data-i18n="sheet.title">이용권 결제</h3>
+      <button type="button" class="sheet-close" onclick="closePayModal()" data-i18n-aria="sheet.close" aria-label="결제 창 닫기">
         <svg aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
-    <p class="sheet-lead">결제할 이용권을 고르고 휴대폰 번호를 입력해 주세요.</p>
+    <p class="sheet-lead" id="sheetLead" data-i18n="sheet.lead">결제할 이용권을 고르고 휴대폰 번호를 입력해 주세요.</p>
 
     <div class="pay-plans" id="payPlans">
       <label class="pay-plan" data-plan-box="single">
         <input type="radio" name="payPlan" value="single">
-        <span><strong>1회 정밀 판독</strong><em id="sheetSingleNote">1,000원 · 이 리포트 1건</em></span>
+        <span><strong data-i18n="sheet.singleTitle">1회 정밀 판독</strong><em id="sheetSingleNote">1,000원 · 이 리포트 1건</em></span>
       </label>
       <label class="pay-plan" data-plan-box="pass30">
         <input type="radio" name="payPlan" value="pass30">
-        <span><strong>30일 무제한 패스</strong><em id="sheetPassNote">6,900원 · 30일간 무제한</em></span>
+        <span><strong data-i18n="sheet.passTitle">30일 무제한 패스</strong><em id="sheetPassNote">6,900원 · 30일간 무제한</em></span>
       </label>
     </div>
 
-    <label class="pay-field" for="payPhone">
-      <span>휴대폰 번호 (결제 확인용)</span>
+    <p class="global-note" id="globalPayNote" hidden></p>
+
+    <label class="pay-field" for="payPhone" id="payPhoneField">
+      <span data-i18n="sheet.phone">휴대폰 번호 (결제 확인용)</span>
       <input type="tel" id="payPhone" inputmode="numeric" autocomplete="tel" maxlength="13" placeholder="010-1234-5678">
     </label>
 
-    <div class="pay-methods" aria-label="결제 수단">
-      <span><svg aria-hidden="true"><use href="#i-card"/></svg>카드</span>
-      <span>카카오페이</span>
-      <span>네이버페이</span>
-      <span>토스페이</span>
+    <div class="pay-methods" id="payMethods" data-i18n-aria="sheet.methodsAria" aria-label="결제 수단">
+      <span><svg aria-hidden="true"><use href="#i-card"/></svg><span data-i18n="method.card">카드</span></span>
+      <span data-i18n="method.kakao">카카오페이</span>
+      <span data-i18n="method.naver">네이버페이</span>
+      <span data-i18n="method.toss">토스페이</span>
     </div>
-    <p class="pay-note">결제 요청 문자는 발송되지 않습니다. 결제창에서 수단을 고르고 승인해 주세요.</p>
-    <p class="pay-refund-note">디지털 콘텐츠 특성상 리포트 열람 시 환불이 제한될 수 있습니다.</p>
+    <div class="pay-methods" id="globalMethods" hidden>
+      <span><svg aria-hidden="true"><use href="#i-card"/></svg><span data-i18n="method.card">카드</span></span>
+      <span>Apple Pay</span>
+      <span>Lemon Squeezy</span>
+    </div>
+    <p class="pay-note" data-i18n="sheet.note">결제 요청 문자는 발송되지 않습니다. 결제창에서 수단을 고르고 승인해 주세요.</p>
+    <p class="pay-refund-note"><span data-i18n="sheet.refund">디지털 콘텐츠 특성상 리포트 열람 시 환불이 제한될 수 있습니다.</span> <a href="/refund" data-legal="refund" data-i18n="footer.refundLink">환불 규정 보기</a></p>
 
     <div class="sheet-actions">
-      <button type="button" class="btn btn-primary" id="payGoBtn">결제창 열기</button>
+      <button type="button" class="btn btn-primary" id="payGoBtn" data-i18n="sheet.pay">결제창 열기</button>
       <p class="pay-msg" id="payMsg"></p>
-      <button type="button" class="btn btn-quiet" onclick="closePayModal()">취소</button>
-    </div>
-  </div>
-</div>
-
-<!-- 약관 시트 -->
-<div class="sheet-bg" id="modalBg" onclick="if(event.target===this)this.classList.remove('open')">
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-    <div class="sheet-grab" aria-hidden="true"></div>
-    <div class="sheet-head">
-      <h3 id="modalTitle"></h3>
-      <button type="button" class="sheet-close" onclick="document.getElementById('modalBg').classList.remove('open')" aria-label="닫기">
-        <svg aria-hidden="true"><use href="#i-close"/></svg>
-      </button>
-    </div>
-    <p class="legal" id="modalBody"></p>
-    <div class="sheet-actions">
-      <button type="button" class="btn btn-quiet" onclick="document.getElementById('modalBg').classList.remove('open')">닫기</button>
+      <button type="button" class="btn btn-quiet" onclick="closePayModal()" data-i18n="sheet.cancel">취소</button>
     </div>
   </div>
 </div>
@@ -1928,7 +1973,660 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
+  // ============================================================ 다국어(KR/EN/JA)
+  const I18N = {
+    ko: {
+      'doc.title': '세이프체크 | 스미싱 문자·중고거래 사기·계약서 10초 AI 위험 판독기',
+      'doc.desc': '스미싱 문자, 중고거래·부업 사기 대화(가짜 안전결제 링크·선입금 유도), 계약서 독소조항을 사진이나 PDF 파일로 10초 안에 확인하세요. AI가 위험 신호와 근거를 짚어 주고, 첫 1회는 무료로 위험도와 요약을 보여 드립니다.',
+      'brand.name': '세이프체크',
+      'brand.sub': 'Safe Check',
+      'brand.aria': '세이프체크 홈',
+      'pass.loading': '이용권 확인 중…',
+      'pass.aria': '이용권 상태',
+      'hero.tag': 'AI 위험 판독',
+      'hero.title': '스미싱부터 계약서까지<br><span class="hl">10초</span> 만에 위험 신호 확인',
+      'hero.desc': '문자·중고거래·부동산등기·공문서·계약서를 사진 한 장이나 PDF로 올리면 AI가 위험 신호와 근거를 짚어 드립니다.',
+      'hero.chip1': '스미싱·중고거래·부동산·공문서·독소조항',
+      'hero.chip2': '파일은 판독 후 보관하지 않음',
+      'hero.chip3': '첫 1회 무료',
+      'panel.checkerAria': '판독기',
+      'mode.tabsAria': '판독 종류',
+      'mode.smishing': '스미싱',
+      'mode.trade': '중고·부업',
+      'mode.realestate': '부동산·전월세',
+      'mode.contract': '계약서',
+      'mode.official': '공문서·고지서',
+      'mode.note.smishing': '문자 캡처·링크를 올리면 사칭·송금 요구·악성 링크 신호를 짚어 드립니다.',
+      'mode.note.trade': '중고거래·부업 대화를 올리면 가짜 안전결제 링크, 선입금·송금증 위조, 먹튀 사이트 신호를 짚어 드립니다.',
+      'mode.note.realestate': '등기부등본·전월세 계약을 올리면 근저당·신탁·전세사기 위험과 특약 독소조항을 짚어 드립니다.',
+      'mode.note.contract': '근로·프리랜서·용역 계약서를 올리면 독소조항과 책임 전가·과도한 위약금 조항을 찾습니다.',
+      'mode.note.official': '법원·검찰·과태료·세금·건강보험 공문서를 올리면 사칭 신호와 청구·환급 요구의 진위를 짚어 드립니다.',
+      'mode.placeholder.smishing': '문자 내용이나 수상한 링크를 붙여넣어 주세요.',
+      'mode.placeholder.trade': '가짜 안전결제 링크, 송금 유도 대화, 팀미션 알바·부업 안내문을 올려 주세요.',
+      'mode.placeholder.realestate': '등기부등본·전월세 계약서의 조항이나 특약 문구를 붙여넣어 주세요.',
+      'mode.placeholder.contract': '근로·프리랜서·용역 계약서의 조항이나 특약 문구를 붙여넣어 주세요.',
+      'mode.placeholder.official': '법원·검찰·과태료·세금·건강보험 고지서 문구와 링크를 붙여넣어 주세요.',
+      'mode.scan.smishing': '스미싱 문자 판독 중',
+      'mode.scan.trade': '중고거래·부업 사기 판독 중',
+      'mode.scan.realestate': '등기·전월세 위험 검토 중',
+      'mode.scan.contract': '계약서 검토 중',
+      'mode.scan.official': '공문서·고지서 진위 확인 중',
+      'upload.title': '사진 또는 PDF 올리기',
+      'upload.sub': '끌어다 놓아도 되고, PDF는 15MB · 10페이지까지 판독해요.',
+      'upload.pdfName': 'PDF 문서',
+      'upload.pdfMeta': 'PDF 파일',
+      'upload.pdfClear': '선택한 PDF 지우기',
+      'upload.previewAlt': '선택한 사진 미리보기',
+      'upload.pdfMetaLine': 'PDF · {size} · 글자+이미지 판독',
+      'input.label': '텍스트로 붙여넣기',
+      'input.opt': '선택',
+      'btn.analyze': 'AI 10초 정밀 판독하기',
+      'btn.busy': 'AI가 파일을 읽고 있어요…',
+      'hint.trial': '첫 1회는 무료 — 위험도·점수와 2줄 요약을 바로 확인할 수 있어요.',
+      'hint.pass': '이용권으로 정밀 리포트 전체를 열람할 수 있어요.',
+      'result.riskLabel': '위험도',
+      'level.waiting': '분석 대기',
+      'level.danger': '위험',
+      'level.warn': '주의',
+      'level.safe': '안전',
+      'level.locked': '이용권 필요',
+      'paywall.tag': '정밀 리포트',
+      'paywall.title': '정밀 리포트 잠김',
+      'paywall.desc': '세부 조항별 분석 · 수정 권고안 · 링크/QR 판독 · 다음 단계 지침이 포함됩니다.',
+      'paywall.li1': '항목별 정밀 분석과 위험 근거',
+      'paywall.li2': '독소조항·특약 수정 문구',
+      'paywall.li3': '링크·도메인·문서번호 진위 판독',
+      'paywall.li4': '지금 해야 할 다음 단계 안내',
+      'paywall.singleOpen': '첫 정밀 리포트 열기 · {price}',
+      'paywall.singleOpenOnce': '이 리포트 열기 · {price}',
+      'paywall.passOpen': '30일 무제한 · {price}',
+      'paywall.priceNoteFirst': '첫 1회 특가 {price} · 정가 <s>{full}</s>',
+      'paywall.priceNote': '1회 정밀 리포트 {price}',
+      'sec.reasons': '핵심 근거',
+      'sec.action': '지금 해야 할 일',
+      'sec.items': '항목별 정밀 분석',
+      'sec.steps': '다음 단계',
+      'item.noReasons': '세부 위험 신호가 발견되지 않았습니다.',
+      'item.none': '항목별 세부 내역이 없습니다.',
+      'item.defaultTitle': '확인 항목',
+      'item.sev': '위험도 {level}',
+      'sev.high': '높음',
+      'sev.medium': '중간',
+      'sev.low': '낮음',
+      'item.noAction': '특이사항이 없습니다.',
+      'meta.time': '판독 시각 {time}',
+      'pass.days': '안심 패스 D-{n}',
+      'pass.credits': '1회권 {n}건 남음',
+      'pass.used': '1회권 사용 완료',
+      'chip.pass30': '안심 패스 30일 · D-{n}',
+      'chip.single': '1회권 {n}건 남음',
+      'chip.singleUsed': '1회권 사용 완료',
+      'chip.trialUsed': '무료 맛보기 사용됨',
+      'chip.trialLeft': '무료 맛보기 1회 남음',
+      'teaser.reasons': '위험 신호 {n}건',
+      'teaser.items': '정밀 점검 항목 {n}개',
+      'teaser.confirmed': '{bits} 확인됨 — 세부 내용은 정밀 리포트에서 공개됩니다.',
+      'teaser.locked': '세부 근거와 조치안은 정밀 리포트에서 공개됩니다.',
+      'teaser.summary': '무료 맛보기를 이미 사용하셨어요. 사진이나 PDF를 다시 올리면 정밀 리포트가 바로 만들어집니다.',
+      'teaser.priceOpts': '{single} 또는 {pass} 30일 패스로 계속 판독할 수 있어요.',
+      'teaser.priceOptsFirst': '첫 정밀 리포트 {single} 또는 {pass} 30일 패스로 계속 판독할 수 있어요.',
+      'community.badge': '⚠️ 세이프체크 이용자 {n}명이 사기·스미싱으로 제보한 번호/링크입니다',
+      'community.reports': '제보 {n}건',
+      'helper.title': '공식 기관 신고 도우미',
+      'helper.desc': '판독 결과로 만든 신고용 요약문이에요. 복사해서 기관 양식에 붙여넣으면 됩니다.',
+      'helper.copy': '신고 내용 복사',
+      'helper.open': '기관 사이트 열기',
+      'helper.openAgency': '{agency} 사이트 열기',
+      'helper.tabsAria': '신고 기관 선택',
+      'helper.reportTitle': '세이프체크 사기 DB에 제보하기',
+      'helper.reportDesc': '추출된 의심 번호·링크·계좌만 저장하며, 문자·서류 원문은 저장하지 않습니다.',
+      'helper.reportBtn': '제보하기',
+      'helper.reportNone': '제보할 대상 없음',
+      'helper.reporting': '제보 중…',
+      'helper.reported': '제보 완료',
+      'helper.targets': '제보 대상',
+      'helper.targetsNone': '추출된 번호·링크가 없어 직접 확인이 필요합니다.',
+      'helper.reportedCount': '({n}건 제보됨)',
+      'legal.disclaimer': '※ 본 분석 결과는 AI를 활용한 참고용 분석이며, 변호사법 등에 따른 법률 자문이나 공인 감정이 아닙니다. 최종 법적·재무적 결정 전 전문가의 확인을 권장합니다. 본 리포트는 법적 효력이나 최종 결정을 대신하지 않습니다.',
+      'pricing.title': '정밀 AI 판독 이용권',
+      'pricing.desc': '무료 맛보기로 위험도는 확인했어요. 정밀 리포트는 아래 이용권으로 열립니다.',
+      'pricing.singleKind': '1회',
+      'pricing.singleTitle': '1회 정밀 판독 리포트',
+      'pricing.singleUnit': '원 / 1건',
+      'pricing.singleNoteFirst': '첫 1회 특가 · 정가 <s>{full}</s>',
+      'pricing.singleNoteUsed': '1회 정밀 리포트 · 첫 구매 특가 사용 완료',
+      'pricing.singleLi1': '사진·PDF 1건 항목별 정밀 분석',
+      'pricing.singleLi2': '독소조항·특약·위장 링크 근거와 수정 문구',
+      'pricing.singleLi3': '구매일로부터 30일 내 사용',
+      'pricing.best': '가족에게 인기',
+      'pricing.passKind': '30일',
+      'pricing.passTitle': '가족 안심 패스',
+      'pricing.passUnit': '원 / 30일',
+      'pricing.passLi1': '30일간 5가지 판독 무제한 (스미싱·중고·부동산·공문서·계약서)',
+      'pricing.passLi2': '부모님 문자·자녀 중고거래까지 함께 확인',
+      'pricing.passLi3': '기간 내 횟수 제한 없음',
+      'pricing.paySingle': '{price} 결제하기',
+      'pricing.payPass': '{price} 결제하기',
+      'pg.checking': '결제 수단 연결 상태를 확인하는 중…',
+      'pg.ok': '카드 · 카카오페이 · 네이버페이 · 토스페이로 결제할 수 있어요 (페이앱)',
+      'pg.pending': '결제 연동 정보가 아직 준비되지 않았어요. 준비되면 결제창이 열립니다.',
+      'pg.error': '서버 상태를 확인하지 못했습니다. 새로고침 후 다시 시도해 주세요.',
+      'notice.payPending': '결제 연동을 준비 중입니다. 지금은 <b>무료 맛보기 1회</b>로 위험도와 요약을 확인하실 수 있어요.',
+      'sheet.title': '이용권 결제',
+      'sheet.close': '결제 창 닫기',
+      'sheet.lead': '결제할 이용권을 고르고 휴대폰 번호를 입력해 주세요.',
+      'sheet.singleTitle': '1회 정밀 판독',
+      'sheet.singleNote': '{price} · 이 리포트 1건',
+      'sheet.passTitle': '30일 무제한 패스',
+      'sheet.passNote': '{price} · 30일간 무제한',
+      'sheet.phone': '휴대폰 번호 (결제 확인용)',
+      'sheet.methodsAria': '결제 수단',
+      'method.card': '카드',
+      'method.kakao': '카카오페이',
+      'method.naver': '네이버페이',
+      'method.toss': '토스페이',
+      'sheet.note': '결제 요청 문자는 발송되지 않습니다. 결제창에서 수단을 고르고 승인해 주세요.',
+      'sheet.refund': '디지털 콘텐츠 특성상 리포트 열람 시 환불이 제한될 수 있습니다.',
+      'footer.refundLink': '환불 규정 보기',
+      'sheet.pay': '결제창 열기',
+      'sheet.payAmount': '{price} 결제창 열기',
+      'sheet.opening': '결제창을 여는 중이에요…',
+      'sheet.cancel': '취소',
+      'sheet.choose': '이용권을 선택해 주세요.',
+      'sheet.phoneError': '휴대폰 번호를 정확히 입력해 주세요. (예: 010-1234-5678)',
+      'sheet.payFail': '결제창을 열지 못했어요. 잠시 후 다시 시도해 주세요.',
+      'sheet.network': '네트워크 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
+      'scan.generic': '문서 판독 중',
+      'scan.step1': '1단계 문서 구조 파싱 중…',
+      'scan.step2': '2단계 위험 키워드 및 독소조항 대조 중…',
+      'scan.step3': '3단계 안전 리포트 생성 중…',
+      'scan.foot': '이미지·PDF 내용을 AI가 직접 읽고 있어요. 보통 10~30초 걸립니다.',
+      'notice.readImageFail': '사진을 읽지 못했어요. 다른 파일로 다시 시도해 주세요.',
+      'notice.pdfTooLarge': 'PDF가 너무 커요({size}). 15MB 이하로 올려 주시거나 필요한 페이지만 나눠 올려 주세요.',
+      'notice.pdfUploaded': 'PDF를 올렸어요. 아래 <b>AI 10초 정밀 판독하기</b>를 누르면 글자와 표를 함께 읽습니다.',
+      'notice.pdfReadFail': 'PDF를 읽지 못했어요. 다른 파일로 다시 시도해 주세요.',
+      'notice.onlyImagePdf': '사진 또는 PDF 파일만 올릴 수 있어요.',
+      'notice.needInput': '사진이나 PDF 파일을 올리거나 내용을 입력해 주세요.',
+      'notice.analyzeFail': '분석에 실패했습니다.',
+      'notice.network': '네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
+      'notice.trialUsed': '무료 맛보기 1회를 사용하셨습니다. 이용권을 선택하면 정밀 리포트가 열립니다.',
+      'notice.payPrepare': '결제 연동을 준비 중이에요. 준비되면 결제창이 열립니다. 그동안은 무료 맛보기 1회를 이용해 주세요.',
+      'notice.checking': '결제를 확인하고 있어요… 잠시만 기다려 주세요.',
+      'retry': '다시 확인',
+      'notice.payNetErr': '결제 확인 중 네트워크 문제가 있었어요. {retry}를 눌러 주세요.',
+      'notice.orderFail': '{error}<br>고객센터 이메일 h_yz1314@naver.com 으로 알려 주세요.',
+      'notice.payNotDone': '아직 결제 완료가 확인되지 않았어요. 결제를 마치셨다면 {retry}를 눌러 주세요.',
+      'notice.orderUsed': '이미 사용한 1회권 주문이에요. 새로 판독하려면 이용권을 다시 구매해 주세요.',
+      'notice.payDoneRunning': '결제 완료! 정밀 리포트를 만드는 중이에요…',
+      'notice.payDoneReady': '결제 완료! 이용권이 적용되었습니다. 사진이나 PDF를 올리면 정밀 리포트가 열립니다.',
+      'toast.reportOpen': '정밀 리포트가 열렸어요.',
+      'toast.copyOk': '신고 내용을 복사했어요.',
+      'toast.copyFail': '복사에 실패했어요. 본문을 길게 눌러 직접 복사해 주세요.',
+      'toast.reportOk': '제보가 접수되었어요.',
+      'toast.reportFail': '제보를 접수하지 못했어요.',
+      'toast.reportNet': '네트워크 오류로 제보하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
+      'toast.passActive': '이용권이 적용되어 있어요.',
+      'footer.k1': '상호명:', 'footer.v1': '네이키드진컴퍼니',
+      'footer.k2': '사업자등록번호:', 'footer.v2': '155-23-01782',
+      'footer.k3': '대표자:', 'footer.v3': '홍여진',
+      'footer.k4': '사업장 소재지:', 'footer.v4': '서울특별시 광진구 아차산로40길 40, 2층 202호 (자양동)',
+      'footer.k5': '통신판매업신고:', 'footer.v5': '제 2025-서울광진-1204 호',
+      'footer.k6': '고객센터:', 'footer.v6': '이메일 문의 (h_yz1314@naver.com)',
+      'footer.k7': '호스팅 제공:', 'footer.v7': 'Render',
+      'footer.terms': '이용약관',
+      'footer.privacy': '개인정보처리방침',
+      'footer.refund': '환불 및 취소 규정',
+      'lang.aria': '언어 선택'
+    },
+    en: {
+      'doc.title': 'SafeCheck | AI check for smishing texts, marketplace scams and contracts',
+      'doc.desc': 'Check a smishing text, a marketplace or job-scam chat, a rental document or a contract from a photo or PDF in seconds. AI points out the risk signals and the evidence, and the first check is free.',
+      'brand.name': 'SafeCheck',
+      'brand.sub': 'Safe Check',
+      'brand.aria': 'SafeCheck home',
+      'pass.loading': 'Checking pass…',
+      'pass.aria': 'Pass status',
+      'hero.tag': 'AI risk check',
+      'hero.title': 'From smishing texts to contracts —<br>spot the risk in <span class="hl">10 seconds</span>',
+      'hero.desc': 'Upload a text, marketplace chat, property record, official notice or contract as a photo or PDF, and AI shows the risk signals with the evidence behind them.',
+      'hero.chip1': 'Smishing · marketplace · rent · notices · unfair clauses',
+      'hero.chip2': 'Files are not stored after the check',
+      'hero.chip3': 'First check free',
+      'panel.checkerAria': 'Checker',
+      'mode.tabsAria': 'Check type',
+      'mode.smishing': 'Smishing',
+      'mode.trade': 'Marketplace',
+      'mode.realestate': 'Rent / lease',
+      'mode.contract': 'Contract',
+      'mode.official': 'Official notice',
+      'mode.note.smishing': 'Upload a text screenshot or link, and we flag impersonation, payment demands and malicious links.',
+      'mode.note.trade': 'Upload a marketplace or gig-work chat, and we flag fake payment links, upfront-payment requests and forged transfer receipts.',
+      'mode.note.realestate': 'Upload a property record or lease, and we check liens, trust registration, deposit risk and unfair special clauses.',
+      'mode.note.contract': 'Upload an employment, freelance or vendor contract, and we find unfair clauses, shifted liability and excessive penalties.',
+      'mode.note.official': 'Upload a court, fine, tax or health-insurance notice, and we check impersonation signals and whether the payment or refund demand is real.',
+      'mode.placeholder.smishing': 'Paste the message text or the suspicious link.',
+      'mode.placeholder.trade': 'Paste the marketplace chat, payment-link message or job-offer text.',
+      'mode.placeholder.realestate': 'Paste the lease clauses or the special terms you want checked.',
+      'mode.placeholder.contract': 'Paste the contract clauses or the special terms you want checked.',
+      'mode.placeholder.official': 'Paste the notice text and any link it asks you to open.',
+      'mode.scan.smishing': 'Checking the message',
+      'mode.scan.trade': 'Checking the marketplace chat',
+      'mode.scan.realestate': 'Reviewing the property document',
+      'mode.scan.contract': 'Reviewing the contract',
+      'mode.scan.official': 'Verifying the official notice',
+      'upload.title': 'Upload a photo or PDF',
+      'upload.sub': 'Drag and drop works too. PDFs up to 15 MB and 10 pages.',
+      'upload.pdfName': 'PDF document',
+      'upload.pdfMeta': 'PDF file',
+      'upload.pdfClear': 'Remove the selected PDF',
+      'upload.previewAlt': 'Preview of the selected photo',
+      'upload.pdfMetaLine': 'PDF · {size} · text and images',
+      'input.label': 'Paste text instead',
+      'input.opt': 'optional',
+      'btn.analyze': 'Run the AI check (10 sec)',
+      'btn.busy': 'AI is reading your file…',
+      'hint.trial': 'The first check is free — you get the risk score and a two-line summary right away.',
+      'hint.pass': 'Your pass unlocks the full report.',
+      'result.riskLabel': 'Risk',
+      'level.waiting': 'Waiting',
+      'level.danger': 'High risk',
+      'level.warn': 'Caution',
+      'level.safe': 'Low risk',
+      'level.locked': 'Pass required',
+      'paywall.tag': 'Full report',
+      'paywall.title': 'Full report locked',
+      'paywall.desc': 'Includes clause-by-clause analysis, suggested fixes, link and QR checks, and next steps.',
+      'paywall.li1': 'Item-by-item analysis with the evidence',
+      'paywall.li2': 'Suggested rewording for unfair clauses',
+      'paywall.li3': 'Link, domain and reference-number authenticity check',
+      'paywall.li4': 'Clear next steps to take now',
+      'paywall.singleOpen': 'Open the full report · {price}',
+      'paywall.singleOpenOnce': 'Open this report · {price}',
+      'paywall.passOpen': '30-day unlimited · {price}',
+      'paywall.priceNoteFirst': 'First check {price} · regular <s>{full}</s>',
+      'paywall.priceNote': 'Single full report {price}',
+      'sec.reasons': 'Key evidence',
+      'sec.action': 'Do this now',
+      'sec.items': 'Item-by-item analysis',
+      'sec.steps': 'Next steps',
+      'item.noReasons': 'No detailed risk signals were found.',
+      'item.none': 'No item-by-item details for this document.',
+      'item.defaultTitle': 'Checked item',
+      'item.sev': 'Risk: {level}',
+      'sev.high': 'high',
+      'sev.medium': 'medium',
+      'sev.low': 'low',
+      'item.noAction': 'Nothing specific to report.',
+      'meta.time': 'Checked {time}',
+      'pass.days': '30-day pass · {n}d left',
+      'pass.credits': '{n} single check(s) left',
+      'pass.used': 'Single check used',
+      'chip.pass30': '30-day pass · {n}d',
+      'chip.single': '{n} check(s) left',
+      'chip.singleUsed': 'Check used',
+      'chip.trialUsed': 'Free preview used',
+      'chip.trialLeft': '1 free preview left',
+      'teaser.reasons': '{n} risk signals',
+      'teaser.items': '{n} items checked',
+      'teaser.confirmed': '{bits} found — the details are in the full report.',
+      'teaser.locked': 'The evidence and action plan are in the full report.',
+      'teaser.summary': 'You have already used the free preview. Upload a photo or PDF again and the full report is generated right away.',
+      'teaser.priceOpts': 'Continue with {single} or the 30-day pass for {pass}.',
+      'teaser.priceOptsFirst': 'Continue with a first report for {single} or the 30-day pass for {pass}.',
+      'community.badge': '⚠️ Other SafeCheck users reported this number or link as a scam',
+      'community.reports': '{n} reports',
+      'helper.title': 'Official reporting helper',
+      'helper.desc': 'A summary built from your result. Copy it into the agency’s own form.',
+      'helper.copy': 'Copy report text',
+      'helper.open': 'Open agency site',
+      'helper.openAgency': 'Open {agency}',
+      'helper.tabsAria': 'Choose an agency',
+      'helper.reportTitle': 'Report it to the SafeCheck scam DB',
+      'helper.reportDesc': 'Only the extracted number, link or account is stored — never the message or document itself.',
+      'helper.reportBtn': 'Report it',
+      'helper.reportNone': 'Nothing to report',
+      'helper.reporting': 'Submitting…',
+      'helper.reported': 'Reported',
+      'helper.targets': 'Targets',
+      'helper.targetsNone': 'No number or link was extracted — please check it yourself.',
+      'helper.reportedCount': '({n} reports)',
+      'legal.disclaimer': 'This result is an AI-assisted reference check, not legal advice, an appraisal or a forensic opinion. Please confirm with a qualified professional before any final legal or financial decision. This report does not replace legal effect or a final determination.',
+      'pricing.title': 'Full-report passes',
+      'pricing.desc': 'The free preview shows the risk level. A pass below opens the full report.',
+      'pricing.singleKind': 'Single',
+      'pricing.singleTitle': 'Single full report',
+      'pricing.singleUnit': 'per report',
+      'pricing.singleNoteFirst': 'First-check price · regular <s>{full}</s>',
+      'pricing.singleNoteUsed': 'Single full report · the first-check price has been used',
+      'pricing.singleLi1': 'Item-by-item analysis of one photo or PDF',
+      'pricing.singleLi2': 'Evidence and rewording for unfair clauses and spoofed links',
+      'pricing.singleLi3': 'Use within 30 days of purchase',
+      'pricing.best': 'Most popular',
+      'pricing.passKind': '30 days',
+      'pricing.passTitle': 'Family 30-Day Pass',
+      'pricing.passUnit': 'for 30 days',
+      'pricing.passLi1': 'Unlimited checks for 30 days (smishing, marketplace, rent, notices, contracts)',
+      'pricing.passLi2': 'Check your parents’ texts and your child’s marketplace chat too',
+      'pricing.passLi3': 'No limit on how many checks you run',
+      'pricing.paySingle': 'Continue — {price}',
+      'pricing.payPass': 'Continue — {price}',
+      'pg.checking': 'Checking the payment connection…',
+      'pg.ok': 'Pay by card or Apple Pay at checkout',
+      'pg.pending': 'Card payments are not connected yet. The checkout opens as soon as it is ready.',
+      'pg.error': 'Could not reach the server. Please refresh and try again.',
+      'notice.payPending': 'Card payments are being connected. For now you can use the <b>free preview</b> to see the risk score and summary.',
+      'sheet.title': 'Checkout',
+      'sheet.close': 'Close checkout',
+      'sheet.lead': 'Choose a plan. Card and Apple Pay are handled on the next secure screen.',
+      'sheet.singleTitle': 'Single full report',
+      'sheet.singleNote': '{price} · this report',
+      'sheet.passTitle': '30-day unlimited pass',
+      'sheet.passNote': '{price} · unlimited for 30 days',
+      'sheet.phone': 'Phone number (for payment confirmation)',
+      'sheet.methodsAria': 'Payment methods',
+      'method.card': 'Card',
+      'method.kakao': 'KakaoPay',
+      'method.naver': 'NaverPay',
+      'method.toss': 'TossPay',
+      'sheet.note': 'Card and Apple Pay are processed by Lemon Squeezy on its secure checkout. No payment-request text is sent.',
+      'sheet.refund': 'As digital content, refunds may be limited once the report has been opened.',
+      'footer.refundLink': 'Refund policy',
+      'sheet.pay': 'Open secure checkout',
+      'sheet.payAmount': 'Continue — {price}',
+      'sheet.opening': 'Opening the secure checkout…',
+      'sheet.cancel': 'Cancel',
+      'sheet.choose': 'Choose a plan first.',
+      'sheet.phoneError': 'Enter a valid phone number.',
+      'sheet.payFail': 'Could not open the checkout. Please try again shortly.',
+      'sheet.network': 'A network error occurred. Please try again shortly.',
+      'scan.generic': 'Checking the document',
+      'scan.step1': 'Step 1 — parsing the document structure…',
+      'scan.step2': 'Step 2 — matching risk keywords and unfair clauses…',
+      'scan.step3': 'Step 3 — writing the safety report…',
+      'scan.foot': 'AI is reading the image or PDF directly. This usually takes 10–30 seconds.',
+      'notice.readImageFail': 'We could not read that photo. Please try another file.',
+      'notice.pdfTooLarge': 'That PDF is too large ({size}). Keep it under 15 MB or upload only the pages you need.',
+      'notice.pdfUploaded': 'PDF uploaded. Press <b>Run the AI check</b> below to read the text and tables.',
+      'notice.pdfReadFail': 'We could not read that PDF. Please try another file.',
+      'notice.onlyImagePdf': 'You can upload only an image or a PDF file.',
+      'notice.needInput': 'Upload a photo or PDF, or enter some text.',
+      'notice.analyzeFail': 'The analysis failed.',
+      'notice.network': 'A network error occurred. Please try again shortly.',
+      'notice.trialUsed': 'You have used the one free preview. Choose a pass to open the full report.',
+      'notice.payPrepare': 'Card payments are being connected. Until then, please use the free preview.',
+      'notice.checking': 'Confirming your payment… one moment please.',
+      'retry': 'Retry',
+      'notice.payNetErr': 'A network problem occurred while confirming the payment. Please press {retry}.',
+      'notice.orderFail': '{error}<br>Please email support at h_yz1314@naver.com.',
+      'notice.payNotDone': 'Your payment is not confirmed yet. If you have paid, press {retry}.',
+      'notice.orderUsed': 'This single-check order has already been used. Buy a pass to run another check.',
+      'notice.payDoneRunning': 'Payment complete! Generating your full report…',
+      'notice.payDoneReady': 'Payment complete! Your pass is active. Upload a photo or PDF to open the full report.',
+      'toast.reportOpen': 'Your full report is open.',
+      'toast.copyOk': 'Report text copied.',
+      'toast.copyFail': 'Copy failed. Press and hold the text to copy it.',
+      'toast.reportOk': 'Report submitted.',
+      'toast.reportFail': 'The report could not be submitted.',
+      'toast.reportNet': 'A network error stopped the submission. Please try again shortly.',
+      'toast.passActive': 'Your pass is active.',
+      'footer.k1': 'Company:', 'footer.v1': 'NakedJean Company',
+      'footer.k2': 'Business Registration No.:', 'footer.v2': '155-23-01782',
+      'footer.k3': 'CEO:', 'footer.v3': 'Yeojin Hong',
+      'footer.k4': 'Address:', 'footer.v4': '40 Achasan-ro 40-gil, Gwangjin-gu, Seoul, 2F #202, Republic of Korea',
+      'footer.k5': 'Mail-order business report:', 'footer.v5': 'No. 2025-Seoul-Gwangjin-1204',
+      'footer.k6': 'Contact:', 'footer.v6': 'Email h_yz1314@naver.com',
+      'footer.k7': 'Hosting:', 'footer.v7': 'Render',
+      'footer.terms': 'Terms of Service',
+      'footer.privacy': 'Privacy Policy',
+      'footer.refund': 'Refund & Cancellation Policy',
+      'lang.aria': 'Language'
+    },
+    ja: {
+      'doc.title': 'セーフチェック | スミッシング・フリマ詐欺・契約書を10秒でAI判定',
+      'doc.desc': 'スミッシングSMS、フリマ・副業詐欺のやり取り、賃貸書類、契約書の不利な条項を写真やPDFで10秒で確認。AIが危険サインと根拠を示し、初回は無料で危険度と要約を表示します。',
+      'brand.name': 'セーフチェック',
+      'brand.sub': 'Safe Check',
+      'brand.aria': 'セーフチェックのホーム',
+      'pass.loading': '利用券を確認中…',
+      'pass.aria': '利用券の状態',
+      'hero.tag': 'AI危険判定',
+      'hero.title': 'スミッシングから契約書まで<br><span class="hl">10秒</span>で危険サインを確認',
+      'hero.desc': 'SMS・フリマ取引・不動産登記・公的書類・契約書を写真1枚かPDFでアップロードすると、AIが危険サインと根拠を示します。',
+      'hero.chip1': 'スミッシング・フリマ・不動産・公的書類・不利な条項',
+      'hero.chip2': 'ファイルは判定後に保存しません',
+      'hero.chip3': '初回無料',
+      'panel.checkerAria': '判定ツール',
+      'mode.tabsAria': '判定の種類',
+      'mode.smishing': 'スミッシング',
+      'mode.trade': 'フリマ・副業',
+      'mode.realestate': '不動産・賃貸',
+      'mode.contract': '契約書',
+      'mode.official': '公的書類',
+      'mode.note.smishing': 'SMSのスクリーンショットやリンクを載せると、なりすまし・送金要求・悪質リンクのサインを示します。',
+      'mode.note.trade': 'フリマや副業のやり取りを載せると、偽の決済リンク、先払い要求、偽の振込画面のサインを示します。',
+      'mode.note.realestate': '登記簿や賃貸契約を載せると、抵当権・信託・賃貸詐欺のリスクと特約の不利な条項を示します。',
+      'mode.note.contract': '雇用・業務委託・役務契約書を載せると、不利な条項や責任転嫁・過大な違約金を探します。',
+      'mode.note.official': '裁判所・検察・過料・税金・健康保険の公的書類を載せると、なりすましのサインと請求・還付要求の真偽を示します。',
+      'mode.placeholder.smishing': 'メッセージの内容や不審なリンクを貼り付けてください。',
+      'mode.placeholder.trade': 'フリマのやり取り、送金を促すメッセージ、副業の募集文を貼り付けてください。',
+      'mode.placeholder.realestate': '賃貸契約書の条項や特約の文言を貼り付けてください。',
+      'mode.placeholder.contract': '雇用・業務委託・役務契約書の条項や特約の文言を貼り付けてください。',
+      'mode.placeholder.official': '公的書類の文言と、開くよう求められたリンクを貼り付けてください。',
+      'mode.scan.smishing': 'SMSを判定中',
+      'mode.scan.trade': 'フリマ・副業詐欺を判定中',
+      'mode.scan.realestate': '登記・賃貸のリスクを確認中',
+      'mode.scan.contract': '契約書を確認中',
+      'mode.scan.official': '公的書類の真偽を確認中',
+      'upload.title': '写真またはPDFをアップロード',
+      'upload.sub': 'ドラッグ＆ドロップも可能。PDFは15MB・10ページまで。',
+      'upload.pdfName': 'PDF文書',
+      'upload.pdfMeta': 'PDFファイル',
+      'upload.pdfClear': '選択したPDFを削除',
+      'upload.previewAlt': '選択した写真のプレビュー',
+      'upload.pdfMetaLine': 'PDF · {size} · 文字＋画像を判定',
+      'input.label': 'テキストで貼り付け',
+      'input.opt': '任意',
+      'btn.analyze': 'AIで10秒判定する',
+      'btn.busy': 'AIがファイルを読み取っています…',
+      'hint.trial': '初回は無料 ― 危険度・スコアと2行の要約をすぐに確認できます。',
+      'hint.pass': '利用券で詳細レポート全体を閲覧できます。',
+      'result.riskLabel': '危険度',
+      'level.waiting': '判定待ち',
+      'level.danger': '危険',
+      'level.warn': '注意',
+      'level.safe': '安全',
+      'level.locked': '利用券が必要',
+      'paywall.tag': '詳細レポート',
+      'paywall.title': '詳細レポートはロック中',
+      'paywall.desc': '条項ごとの分析・修正案・リンク/QR判定・次の手順が含まれます。',
+      'paywall.li1': '項目別の詳細分析と危険の根拠',
+      'paywall.li2': '不利な条項・特約の修正文案',
+      'paywall.li3': 'リンク・ドメイン・文書番号の真偽判定',
+      'paywall.li4': '今すぐ取るべき次の手順',
+      'paywall.singleOpen': '詳細レポートを開く · {price}',
+      'paywall.singleOpenOnce': 'このレポートを開く · {price}',
+      'paywall.passOpen': '30日間無制限 · {price}',
+      'paywall.priceNoteFirst': '初回 {price}・通常 <s>{full}</s>',
+      'paywall.priceNote': '1回レポート {price}',
+      'sec.reasons': '主な根拠',
+      'sec.action': '今すぐすること',
+      'sec.items': '項目別の詳細分析',
+      'sec.steps': '次のステップ',
+      'item.noReasons': '詳細な危険サインは見つかりませんでした。',
+      'item.none': '項目別の詳細はありません。',
+      'item.defaultTitle': '確認項目',
+      'item.sev': '危険度 {level}',
+      'sev.high': '高',
+      'sev.medium': '中',
+      'sev.low': '低',
+      'item.noAction': '特に問題はありません。',
+      'meta.time': '判定時刻 {time}',
+      'pass.days': '30日パス 残り{n}日',
+      'pass.credits': '1回券 残り{n}件',
+      'pass.used': '1回券は使用済み',
+      'chip.pass30': '30日パス 残り{n}日',
+      'chip.single': '1回券 残り{n}件',
+      'chip.singleUsed': '1回券は使用済み',
+      'chip.trialUsed': '無料プレビュー使用済み',
+      'chip.trialLeft': '無料プレビュー残り1回',
+      'teaser.reasons': '危険サイン {n}件',
+      'teaser.items': '詳細チェック項目 {n}件',
+      'teaser.confirmed': '{bits} を確認 ― 詳細は有料レポートで公開されます。',
+      'teaser.locked': '詳しい根拠と対応策は詳細レポートで公開されます。',
+      'teaser.summary': '無料プレビューは使用済みです。写真やPDFをもう一度アップロードすると詳細レポートが作成されます。',
+      'teaser.priceOpts': '1回レポート {single}、または30日パス {pass} で続けて判定できます。',
+      'teaser.priceOptsFirst': '初回レポート {single}、または30日パス {pass} で続けて判定できます。',
+      'community.badge': '⚠️ セーフチェックの利用者が詐欺として報告した番号・リンクです',
+      'community.reports': '報告 {n}件',
+      'helper.title': '公的機関への通報サポート',
+      'helper.desc': '判定結果から作成した通報用の要約です。コピーして機関のフォームに貼り付けてください。',
+      'helper.copy': '通報内容をコピー',
+      'helper.open': '機関サイトを開く',
+      'helper.openAgency': '{agency} を開く',
+      'helper.tabsAria': '通報先の選択',
+      'helper.reportTitle': 'セーフチェックの詐欺DBに報告',
+      'helper.reportDesc': '抽出した不審な番号・リンク・口座のみ保存し、メッセージや書類の原文は保存しません。',
+      'helper.reportBtn': '報告する',
+      'helper.reportNone': '報告対象なし',
+      'helper.reporting': '送信中…',
+      'helper.reported': '報告済み',
+      'helper.targets': '報告対象',
+      'helper.targetsNone': '抽出された番号・リンクがないため、ご自身で確認してください。',
+      'helper.reportedCount': '（{n}件報告）',
+      'legal.disclaimer': '※ この判定結果はAIによる参考情報であり、弁護士法などに基づく法律相談や公的な鑑定ではありません。最終的な法的・金銭的な判断の前に専門家の確認をおすすめします。本レポートは法的効力や最終判断に代わるものではありません。',
+      'pricing.title': '詳細判定の利用券',
+      'pricing.desc': '無料プレビューで危険度は確認できました。詳細レポートは下の利用券で開きます。',
+      'pricing.singleKind': '1回',
+      'pricing.singleTitle': '1回詳細レポート',
+      'pricing.singleUnit': '／1件',
+      'pricing.singleNoteFirst': '初回価格・通常 <s>{full}</s>',
+      'pricing.singleNoteUsed': '1回詳細レポート・初回価格は使用済み',
+      'pricing.singleLi1': '写真・PDF1件の項目別詳細分析',
+      'pricing.singleLi2': '不利な条項・特約・偽装リンクの根拠と修正文案',
+      'pricing.singleLi3': '購入日から30日以内に利用',
+      'pricing.best': '人気No.1',
+      'pricing.passKind': '30日',
+      'pricing.passTitle': '家族あんしんパス',
+      'pricing.passUnit': '／30日',
+      'pricing.passLi1': '30日間、5種類の判定が無制限（スミッシング・フリマ・不動産・公的書類・契約書）',
+      'pricing.passLi2': 'ご家族のSMSやフリマ取引もまとめて確認',
+      'pricing.passLi3': '期間内は回数制限なし',
+      'pricing.paySingle': '{price} で購入する',
+      'pricing.payPass': '{price} で購入する',
+      'pg.checking': '決済手段の接続状態を確認中…',
+      'pg.ok': 'カード・Apple Payで決済できます',
+      'pg.pending': 'カード決済はまだ準備中です。準備ができ次第、決済画面が開きます。',
+      'pg.error': 'サーバー状態を確認できませんでした。再読み込みしてお試しください。',
+      'notice.payPending': '決済の連携を準備中です。今は<b>無料プレビュー</b>で危険度と要約を確認できます。',
+      'sheet.title': '利用券の購入',
+      'sheet.close': '決済画面を閉じる',
+      'sheet.lead': '利用券を選んでください。カード・Apple Payの決済は次の安全な画面で行います。',
+      'sheet.singleTitle': '1回詳細判定',
+      'sheet.singleNote': '{price}・このレポート1件',
+      'sheet.passTitle': '30日無制限パス',
+      'sheet.passNote': '{price}・30日間無制限',
+      'sheet.phone': '電話番号（決済確認用）',
+      'sheet.methodsAria': '決済手段',
+      'method.card': 'カード',
+      'method.kakao': 'KakaoPay',
+      'method.naver': 'NaverPay',
+      'method.toss': 'TossPay',
+      'sheet.note': 'カード・Apple PayはLemon Squeezyの安全な決済画面で処理されます。決済依頼のSMSは送信されません。',
+      'sheet.refund': 'デジタルコンテンツのため、レポート閲覧後の返金は制限される場合があります。',
+      'footer.refundLink': '返金規定を見る',
+      'sheet.pay': '安全な決済画面へ',
+      'sheet.payAmount': '{price} で続ける',
+      'sheet.opening': '決済画面を開いています…',
+      'sheet.cancel': 'キャンセル',
+      'sheet.choose': '利用券を選んでください。',
+      'sheet.phoneError': '電話番号を正しく入力してください。',
+      'sheet.payFail': '決済画面を開けませんでした。しばらくしてからお試しください。',
+      'sheet.network': '通信エラーが発生しました。しばらくしてからお試しください。',
+      'scan.generic': '書類を判定中',
+      'scan.step1': 'ステップ1 ― 書類の構造を解析中…',
+      'scan.step2': 'ステップ2 ― 危険キーワードと不利な条項を照合中…',
+      'scan.step3': 'ステップ3 ― 安全レポートを作成中…',
+      'scan.foot': '画像・PDFの内容をAIが直接読み取っています。通常10〜30秒かかります。',
+      'notice.readImageFail': '写真を読み取れませんでした。別のファイルでお試しください。',
+      'notice.pdfTooLarge': 'PDFが大きすぎます（{size}）。15MB以下にするか、必要なページだけに分けてアップロードしてください。',
+      'notice.pdfUploaded': 'PDFをアップロードしました。下の<b>AIで10秒判定する</b>を押すと、文字と表をあわせて読み取ります。',
+      'notice.pdfReadFail': 'PDFを読み取れませんでした。別のファイルでお試しください。',
+      'notice.onlyImagePdf': 'アップロードできるのは写真またはPDFのみです。',
+      'notice.needInput': '写真・PDFをアップロードするか、内容を入力してください。',
+      'notice.analyzeFail': '判定に失敗しました。',
+      'notice.network': '通信エラーが発生しました。しばらくしてからお試しください。',
+      'notice.trialUsed': '無料プレビューを使用しました。利用券を選ぶと詳細レポートが開きます。',
+      'notice.payPrepare': '決済の連携を準備中です。それまでは無料プレビューをご利用ください。',
+      'notice.checking': '決済を確認しています…少々お待ちください。',
+      'retry': '再確認',
+      'notice.payNetErr': '決済確認中に通信エラーが発生しました。{retry} を押してください。',
+      'notice.orderFail': '{error}<br>サポート（h_yz1314@naver.com）までご連絡ください。',
+      'notice.payNotDone': 'まだ決済完了を確認できていません。お支払い済みの場合は {retry} を押してください。',
+      'notice.orderUsed': 'この1回券は使用済みです。新たに判定するには利用券を購入してください。',
+      'notice.payDoneRunning': '決済完了！詳細レポートを作成しています…',
+      'notice.payDoneReady': '決済完了！利用券が適用されました。写真かPDFをアップロードすると詳細レポートが開きます。',
+      'toast.reportOpen': '詳細レポートが開きました。',
+      'toast.copyOk': '通報内容をコピーしました。',
+      'toast.copyFail': 'コピーに失敗しました。本文を長押ししてコピーしてください。',
+      'toast.reportOk': '報告を受け付けました。',
+      'toast.reportFail': '報告を受け付けられませんでした。',
+      'toast.reportNet': '通信エラーで報告できませんでした。しばらくしてからお試しください。',
+      'toast.passActive': '利用券が適用されています。',
+      'footer.k1': '事業者名:', 'footer.v1': 'NakedJean Company（ネイキッドジンカンパニー）',
+      'footer.k2': '事業者登録番号:', 'footer.v2': '155-23-01782',
+      'footer.k3': '代表者:', 'footer.v3': 'ホン・ヨジン（Yeojin Hong）',
+      'footer.k4': '所在地:', 'footer.v4': '大韓民国 ソウル特別市 広津区 峨嵯山路40キル 40, 2階 202号',
+      'footer.k5': '通信販売業届出番号:', 'footer.v5': '第2025-ソウル広津-1204号',
+      'footer.k6': 'お問い合わせ:', 'footer.v6': 'メール h_yz1314@naver.com',
+      'footer.k7': 'ホスティング:', 'footer.v7': 'Render',
+      'footer.terms': '利用規約',
+      'footer.privacy': 'プライバシーポリシー',
+      'footer.refund': '返金・キャンセル規定',
+      'lang.aria': '言語'
+    }
+  };
+
+  const SUPPORTED_LANGS = ['ko', 'en', 'ja'];
+  const LANG_KEY = 'sc_lang';
+  const PASS_TOKEN_KEY = 'sc_pass_token';
+  const PENDING_KEY = 'sc_pending';
+  const PHONE_KEY = 'sc_phone';
+
+  function queryLang() {
+    try {
+      const code = (new URLSearchParams(location.search).get('lang') || '').toLowerCase();
+      if (code === 'kr' || code === 'ko-kr') return 'ko';
+      if (code === 'jp' || code === 'ja-jp') return 'ja';
+      if (SUPPORTED_LANGS.indexOf(code) >= 0) return code;
+      if (code.indexOf('en') === 0) return 'en';
+      if (code.indexOf('ja') === 0) return 'ja';
+      if (code.indexOf('ko') === 0) return 'ko';
+    } catch (e) {}
+    return '';
+  }
+  function storedLang() {
+    try {
+      const value = localStorage.getItem(LANG_KEY) || '';
+      return SUPPORTED_LANGS.indexOf(value) >= 0 ? value : '';
+    } catch (e) { return ''; }
+  }
+  function browserLang() {
+    const list = (navigator.languages && navigator.languages.length)
+      ? navigator.languages
+      : [navigator.language || navigator.userLanguage || ''];
+    for (let i = 0; i < list.length; i++) {
+      const tag = String(list[i] || '').toLowerCase();
+      if (tag.indexOf('ko') === 0) return 'ko';
+      if (tag.indexOf('ja') === 0) return 'ja';
+      if (tag.indexOf('en') === 0) return 'en';
+    }
+    return 'ko';
+  }
+  // 우선순위: URL ?lang= → 사용자가 고른 언어(localStorage) → 브라우저 언어 → 한국어
+  const initialLang = queryLang() || storedLang() || browserLang();
+
   const state = {
+    lang: initialLang,
     mode: 'smishing',
     image: '',
     pdf: '',
@@ -1938,6 +2636,7 @@
     pass: null,
     config: null,
     lastResult: null,
+    lastPreview: null,
     suspects: [],
     guide: null,
     guideTab: 'police',
@@ -1945,37 +2644,18 @@
     analyzing: false
   };
 
-  const PASS_TOKEN_KEY = 'sc_pass_token';
-  const PENDING_KEY = 'sc_pending';
-  const PHONE_KEY = 'sc_phone';
-
-  const PLANS = {
-    single: { plan: 'single', amount: 1000, name: '세이프체크 1회 정밀 판독 리포트' },
-    pass30: { plan: 'pass30', amount: 6900, name: '세이프체크 30일 무제한 패스' }
-  };
-
-  const MODE_NOTE = {
-    smishing: '문자 캡처·링크를 올리면 사칭·송금 요구·악성 링크 신호를 짚어 드립니다.',
-    trade: '중고거래·부업 대화를 올리면 가짜 안전결제 링크, 선입금·송금증 위조, 먹튀 사이트 신호를 짚어 드립니다.',
-    realestate: '등기부등본·전월세 계약을 올리면 근저당·신탁·전세사기 위험과 특약 독소조항을 짚어 드립니다.',
-    contract: '근로·프리랜서·용역 계약서를 올리면 독소조항과 책임 전가·과도한 위약금 조항을 찾습니다.',
-    official: '법원·검찰·과태료·세금·건강보험 공문서를 올리면 사칭 신호와 청구·환급 요구의 진위를 짚어 드립니다.'
-  };
-  const MODE_SCAN = {
-    smishing: '스미싱 문자 판독 중',
-    trade: '중고거래·부업 사기 판독 중',
-    realestate: '등기·전월세 위험 검토 중',
-    contract: '계약서 검토 중',
-    official: '공문서·고지서 진위 확인 중'
-  };
-  const MODE_PLACEHOLDER = {
-    smishing: '문자 내용이나 수상한 링크를 붙여넣어 주세요.',
-    trade: '가짜 안전결제 링크, 송금 유도 대화, 팀미션 알바·부업 안내문을 올려 주세요.',
-    realestate: '등기부등본·전월세 계약서의 조항이나 특약 문구를 붙여넣어 주세요.',
-    contract: '근로·프리랜서·용역 계약서의 조항이나 특약 문구를 붙여넣어 주세요.',
-    official: '법원·검찰·과태료·세금·건강보험 고지서 문구와 링크를 붙여넣어 주세요.'
-  };
-  const ANALYZE_LABEL = '<svg aria-hidden="true"><use href="#i-scan"/></svg><span>AI 10초 정밀 판독하기</span>';
+  function t(key, vars) {
+    const table = I18N[state.lang] || I18N.ko;
+    let text = table[key];
+    if (text == null) text = I18N.ko[key];
+    if (text == null) return key;
+    if (vars) {
+      Object.keys(vars).forEach((name) => {
+        text = text.split('{' + name + '}').join(String(vars[name]));
+      });
+    }
+    return text;
+  }
 
   const $ = (id) => document.getElementById(id);
   const esc = (v) => String(v == null ? '' : v)
@@ -1986,6 +2666,94 @@
     return '<svg aria-hidden="true"><use href="#i-' + id + '"/></svg>';
   }
 
+  const isGlobal = () => state.lang !== 'ko';
+  const locale = () => (state.lang === 'ko' ? 'ko-KR' : state.lang === 'ja' ? 'ja-JP' : 'en-US');
+
+  function globalPrice() {
+    const cfg = state.config || {};
+    const table = cfg.globalPricing || {};
+    return table[state.lang] || table.en || null;
+  }
+  function globalCheckoutInfo() {
+    const cfg = state.config || {};
+    return cfg.globalCheckout || { configured: false, urls: {} };
+  }
+
+  // ---------------------------------------------------------------- 언어 적용
+  function applyStaticText() {
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-html]').forEach((el) => {
+      el.innerHTML = t(el.dataset.i18nHtml);
+    });
+    document.querySelectorAll('[data-i18n-ph]').forEach((el) => {
+      el.setAttribute('placeholder', t(el.dataset.i18nPh));
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+      el.setAttribute('aria-label', t(el.dataset.i18nAria));
+    });
+    document.querySelectorAll('[data-i18n-alt]').forEach((el) => {
+      el.setAttribute('alt', t(el.dataset.i18nAlt));
+    });
+    document.querySelectorAll('.brand-txt strong').forEach((el) => { el.textContent = t('brand.name'); });
+  }
+
+  function applyLang(lang, options) {
+    const next = SUPPORTED_LANGS.indexOf(lang) >= 0 ? lang : 'ko';
+    state.lang = next;
+    document.documentElement.lang = next;
+    document.documentElement.classList.toggle('is-global', next !== 'ko');
+    document.body.classList.toggle('is-global', next !== 'ko');
+    document.title = t('doc.title');
+    const desc = document.querySelector('meta[name="description"]');
+    if (desc) desc.setAttribute('content', t('doc.desc'));
+    const ogTitle = document.querySelector('meta[property="og:title"]');
+    if (ogTitle) ogTitle.setAttribute('content', t('doc.title'));
+    const twTitle = document.querySelector('meta[name="twitter:title"]');
+    if (twTitle) twTitle.setAttribute('content', t('doc.title'));
+    const ogLocale = document.querySelector('meta[property="og:locale"]');
+    if (ogLocale) ogLocale.setAttribute('content', next === 'ko' ? 'ko_KR' : next === 'ja' ? 'ja_JP' : 'en_US');
+    document.querySelectorAll('#langSwitch button').forEach((btn) => {
+      const on = btn.dataset.lang === next;
+      btn.classList.toggle('on', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    document.querySelectorAll('a[data-legal]').forEach((a) => {
+      const kind = a.dataset.legal;
+      a.setAttribute('href', '/' + kind + '?lang=' + next);
+    });
+    applyStaticText();
+    setMode(state.mode);
+    if (state.pdf) showPdfChip();
+    updatePaySheetForLang();
+    if (state.pass || state.config) renderPassChip(state.pass, (state.config || {}).trialAvailable);
+    if (state.config) {
+      applyPgStatus();
+      applyPricing();
+    }
+    if (state.lastResult) renderFull(state.lastResult, state.pass);
+    else if (state.lastPreview) renderPreview(state.lastPreview);
+    if (state.guide) renderReportHelper({ report_guide: state.guide, suspects: state.suspects, community_reports: state.community });
+    if (options && options.syncUrl) {
+      try {
+        const url = new URL(location.href);
+        url.searchParams.set('lang', next);
+        history.replaceState({}, '', url.pathname + '?' + url.searchParams.toString());
+      } catch (e) {}
+    }
+  }
+
+  function chooseLang(lang) {
+    if (SUPPORTED_LANGS.indexOf(lang) < 0) return;
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    applyLang(lang, { syncUrl: true });
+  }
+
+  document.querySelectorAll('#langSwitch button').forEach((btn) => {
+    btn.addEventListener('click', () => chooseLang(btn.dataset.lang));
+  });
+
   function readPassToken() {
     try { return localStorage.getItem(PASS_TOKEN_KEY) || ''; } catch (e) { return ''; }
   }
@@ -1994,8 +2762,8 @@
     try { localStorage.setItem(PASS_TOKEN_KEY, token); } catch (e) {}
   }
   function passHeaders() {
-    const t = readPassToken();
-    return t ? { 'X-Pass-Token': t } : {};
+    const token = readPassToken();
+    return token ? { 'X-Pass-Token': token } : {};
   }
 
   function toast(message, ms) {
@@ -2019,48 +2787,63 @@
     if (pass && pass.active) {
       if (pass.plan === 'pass30') {
         chip.className = 'pass-chip on';
-        chip.textContent = `안심 패스 30일 · D-${pass.daysLeft}`;
+        chip.textContent = t('chip.pass30', { n: pass.daysLeft });
       } else {
         chip.className = 'pass-chip on';
-        chip.textContent = `1회권 ${pass.credits}건 남음`;
+        chip.textContent = t('chip.single', { n: pass.credits });
       }
-      $('trialHint').textContent = '이용권으로 정밀 리포트 전체를 열람할 수 있어요.';
+      $('trialHint').textContent = t('hint.pass');
       $('trialHint').style.color = 'var(--safe)';
       return;
     }
     if (pass && pass.plan === 'single' && !pass.active) {
       chip.className = 'pass-chip used';
-      chip.textContent = '1회권 사용 완료';
+      chip.textContent = t('chip.singleUsed');
     } else if (trialAvailable === false) {
       chip.className = 'pass-chip used';
-      chip.textContent = '무료 맛보기 사용됨';
+      chip.textContent = t('chip.trialUsed');
     } else {
       chip.className = 'pass-chip';
-      chip.textContent = '무료 맛보기 1회 남음';
+      chip.textContent = t('chip.trialLeft');
     }
-    $('trialHint').textContent = '첫 1회는 무료 — 위험도·점수와 2줄 요약을 바로 확인할 수 있어요.';
+    $('trialHint').textContent = t('hint.trial');
     $('trialHint').style.color = '';
+  }
+
+  function applyPgStatus() {
+    const el = $('pgStatus');
+    if (!el) return;
+    if (isGlobal()) {
+      const checkout = globalCheckoutInfo();
+      el.className = 'pg-status' + (checkout.configured ? '' : ' pending');
+      el.textContent = checkout.configured ? t('pg.ok') : (state.config && state.config.globalComingSoon) || t('pg.pending');
+      return;
+    }
+    if ((state.config || {}).payappConfigured) {
+      el.className = 'pg-status';
+      el.textContent = t('pg.ok');
+    } else {
+      el.className = 'pg-status pending';
+      el.textContent = t('pg.pending');
+    }
   }
 
   async function loadConfig() {
     try {
-      const r = await fetch('/api/config', { headers: passHeaders(), cache: 'no-store' });
+      const r = await fetch('/api/config?lang=' + state.lang, { headers: passHeaders(), cache: 'no-store' });
       const data = await r.json();
       state.config = data;
       state.pass = data.pass || null;
-      if (data.payappConfigured) {
-        $('pgStatus').className = 'pg-status';
-        $('pgStatus').textContent = '카드 · 카카오페이 · 네이버페이 · 토스페이로 결제할 수 있어요 (페이앱)';
-      } else {
-        $('pgStatus').className = 'pg-status pending';
-        $('pgStatus').textContent = '결제 연동 정보가 아직 준비되지 않았어요. 준비되면 결제창이 열립니다.';
-        notice('결제 연동을 준비 중입니다. 지금은 <b>무료 맛보기 1회</b>로 위험도와 요약을 확인하실 수 있어요.', '');
+      if (!isGlobal() && data.payappConfigured === false) {
+        notice(t('notice.payPending'), '');
       }
+      applyPgStatus();
       renderPassChip(state.pass, data.trialAvailable);
       applyPricing();
+      applyLang(state.lang);
     } catch (e) {
-      $('pgStatus').className = 'pg-status pending';
-      $('pgStatus').textContent = '서버 상태를 확인하지 못했습니다. 새로고침 후 다시 시도해 주세요.';
+      const el = $('pgStatus');
+      if (el) { el.className = 'pg-status pending'; el.textContent = t('pg.error'); }
       renderPassChip(null, true);
       applyPricing();
     }
@@ -2082,37 +2865,77 @@
     return { single: single, original: original, pass: pass, eligible: eligible };
   }
 
+  // 현재 언어의 화면 표기 가격(ko: 원, en: USD, ja: JPY)
+  function priceLabels() {
+    if (isGlobal()) {
+      const g = globalPrice();
+      if (g) {
+        return {
+          single: g.singleText,
+          pass: g.passText,
+          singleFull: g.singleFullText,
+          first: !!g.firstPrice,
+          currency: g.currency
+        };
+      }
+    }
+    const p = priceInfo();
+    return {
+      single: won(p.single) + '원',
+      pass: won(p.pass) + '원',
+      singleFull: won(p.original) + '원',
+      first: p.single !== p.original,
+      currency: 'KRW'
+    };
+  }
+
+  // 가격 "<strong>" 자리에 들어갈 숫자만(단위는 별도 span이 표시한다).
+  function priceNumbers() {
+    if (isGlobal()) {
+      const g = globalPrice();
+      if (g) return { single: g.singleText, pass: g.passText };
+    }
+    const p = priceInfo();
+    return { single: won(p.single), pass: won(p.pass) };
+  }
+
   function applyPricing() {
     const p = priceInfo();
-    PLANS.single.amount = p.single;
-    PLANS.pass30.amount = p.pass;
+    const label = priceLabels();
+    const numbers = priceNumbers();
     const set = (id, text) => { const el = $(id); if (el) el.textContent = text; };
-    set('paywallSingleLabel', (p.eligible ? '첫 정밀 리포트 열기 · ' : '이 리포트 열기 · ') + won(p.single) + '원');
-    set('paywallPassLabel', '30일 무제한 · ' + won(p.pass) + '원');
-    set('singlePriceValue', won(p.single));
-    set('singlePayBtn', won(p.single) + '원 결제하기');
-    set('passPriceValue', won(p.pass));
-    set('passPayBtn', won(p.pass) + '원 결제하기');
-    set('sheetSingleNote', won(p.single) + '원 · 이 리포트 1건');
-    set('sheetPassNote', won(p.pass) + '원 · 30일간 무제한');
-    const note = $('singlePriceNote');
-    if (note) {
-      note.innerHTML = p.single !== p.original
-        ? '첫 1회 특가 · 정가 <s>' + won(p.original) + '원</s>'
-        : '1회 정밀 리포트 · 첫 구매 특가 사용 완료';
-    }
-    const payNote = $('paywallPriceNote');
-    if (payNote) {
-      payNote.innerHTML = p.single !== p.original
-        ? '첫 1회 특가 ' + won(p.single) + '원 · 정가 <s>' + won(p.original) + '원</s>'
-        : '1회 정밀 리포트 ' + won(p.single) + '원';
+    const setHtml = (id, html) => { const el = $(id); if (el) el.innerHTML = html; };
+    set('paywallSingleLabel', (label.first ? t('paywall.singleOpen') : t('paywall.singleOpenOnce')).replace('{price}', label.single));
+    set('paywallPassLabel', t('paywall.passOpen').replace('{price}', label.pass));
+    set('singlePriceValue', numbers.single);
+    set('passPriceValue', numbers.pass);
+    set('singlePriceUnit', t('pricing.singleUnit'));
+    set('passPriceUnit', t('pricing.passUnit'));
+    set('singlePayBtn', t(isGlobal() ? 'pricing.paySingle' : 'pricing.paySingle').replace('{price}', label.single));
+    set('passPayBtn', t(isGlobal() ? 'pricing.payPass' : 'pricing.payPass').replace('{price}', label.pass));
+    set('sheetSingleNote', t('sheet.singleNote').replace('{price}', label.single));
+    set('sheetPassNote', t('sheet.passNote').replace('{price}', label.pass));
+    setHtml('singlePriceNote', label.first
+      ? t('pricing.singleNoteFirst').replace('{full}', label.singleFull)
+      : t('pricing.singleNoteUsed'));
+    setHtml('paywallPriceNote', label.first
+      ? t('paywall.priceNoteFirst').replace('{price}', label.single).replace('{full}', label.singleFull)
+      : t('paywall.priceNote').replace('{price}', label.single));
+    if (!isGlobal()) {
+      PLANS.single.amount = p.single;
+      PLANS.pass30.amount = p.pass;
     }
     syncPlanHighlight();
   }
 
+  const PLANS = {
+    single: { plan: 'single', amount: 1000, name: '세이프체크 1회 정밀 판독 리포트' },
+    pass30: { plan: 'pass30', amount: 6900, name: '세이프체크 30일 무제한 패스' }
+  };
+
   // ---------------------------------------------------------------- 판독 모드
   function setMode(mode) {
-    const key = MODE_NOTE[mode] ? mode : 'smishing';
+    const key = I18N.ko['mode.note.' + mode] ? mode : 'smishing';
     state.mode = key;
     state.scanId = null;
     document.querySelectorAll('.mode-chip').forEach((chip) => {
@@ -2122,19 +2945,18 @@
     });
     const note = $('modeNote');
     if (note) {
-      note.textContent = MODE_NOTE[key] || '';
+      note.textContent = t('mode.note.' + key);
       note.style.animation = 'none';
       void note.offsetWidth;
       note.style.animation = 'rise .34s var(--ease) both';
     }
     const box = $('textInput');
-    if (box) box.placeholder = MODE_PLACEHOLDER[key] || '';
+    if (box) box.placeholder = t('mode.placeholder.' + key);
   }
 
   document.querySelectorAll('.mode-chip').forEach((chip) => {
     chip.onclick = () => setMode(chip.dataset.mode);
   });
-  setMode(state.mode);
 
   // ---------------------------------------------------------------- 입력
   const PDF_MAX_BYTES = 15 * 1024 * 1024;
@@ -2146,8 +2968,8 @@
   }
 
   function showPdfChip() {
-    $('pdfName').textContent = state.pdfName || 'PDF 문서';
-    $('pdfMeta').textContent = 'PDF · ' + humanSize(state.pdfSize) + ' · 글자+이미지 판독';
+    $('pdfName').textContent = state.pdfName || t('upload.pdfName');
+    $('pdfMeta').textContent = t('upload.pdfMetaLine').replace('{size}', humanSize(state.pdfSize));
     $('pdfChip').classList.add('show');
   }
 
@@ -2186,19 +3008,19 @@
       state.scanId = null;
       notice('');
     };
-    reader.onerror = () => notice('사진을 읽지 못했어요. 다른 파일로 다시 시도해 주세요.', 'error');
+    reader.onerror = () => notice(t('notice.readImageFail'), 'error');
     reader.readAsDataURL(file);
   }
 
   function loadPdfFile(file) {
     if (file.size > PDF_MAX_BYTES) {
-      notice('PDF가 너무 커요(' + humanSize(file.size) + '). 15MB 이하로 올려 주시거나 필요한 페이지만 나눠 올려 주세요.', 'error');
+      notice(t('notice.pdfTooLarge').replace('{size}', humanSize(file.size)), 'error');
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       state.pdf = String(reader.result || '');
-      state.pdfName = file.name || 'PDF 문서';
+      state.pdfName = file.name || t('upload.pdfName');
       state.pdfSize = file.size;
       state.image = '';
       state.scanId = null;
@@ -2206,9 +3028,9 @@
       $('previewImg').style.display = 'none';
       $('uploadBox').classList.add('has-file');
       showPdfChip();
-      notice('PDF를 올렸어요. 아래 <b>AI 10초 정밀 판독하기</b>를 누르면 글자와 표를 함께 읽습니다.', 'ok');
+      notice(t('notice.pdfUploaded'), 'ok');
     };
-    reader.onerror = () => notice('PDF를 읽지 못했어요. 다른 파일로 다시 시도해 주세요.', 'error');
+    reader.onerror = () => notice(t('notice.pdfReadFail'), 'error');
     reader.readAsDataURL(file);
   }
 
@@ -2217,7 +3039,7 @@
     const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
     if (isPdf) loadPdfFile(file);
     else if ((file.type || '').indexOf('image/') === 0) loadImageFile(file);
-    else notice('사진 또는 PDF 파일만 올릴 수 있어요.', 'error');
+    else notice(t('notice.onlyImagePdf'), 'error');
   }
 
   $('photoInput').onchange = (e) => {
@@ -2289,7 +3111,7 @@
     const layer = $('scanLayer');
     layer.hidden = false;
     requestAnimationFrame(() => layer.classList.add('on'));
-    $('scanModeLabel').textContent = MODE_SCAN[state.mode] || '문서 판독 중';
+    $('scanModeLabel').textContent = t('mode.scan.' + state.mode) || t('scan.generic');
     for (let i = 1; i <= 3; i++) markStep(i, null);
     markStep(1, 'active');
     setScanPct(6);
@@ -2327,7 +3149,7 @@
     if (state.analyzing) return;
     const text = $('textInput').value.trim();
     if (!text && !state.image && !state.pdf && !state.scanId) {
-      notice('사진이나 PDF 파일을 올리거나 내용을 입력해 주세요.', 'error');
+      notice(t('notice.needInput'), 'error');
       $('uploadBox').classList.add('drag');
       setTimeout(() => $('uploadBox').classList.remove('drag'), 900);
       return;
@@ -2335,13 +3157,20 @@
     const btn = $('analyzeBtn');
     state.analyzing = true;
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span><span>AI가 파일을 읽고 있어요…</span>';
+    btn.innerHTML = '<span class="spinner"></span><span>' + esc(t('btn.busy')) + '</span>';
     notice('');
     resetCommunity();
     startScan();
 
     try {
-      const payload = { mode: state.mode, text: text, image: state.image, pdf: state.pdf, passToken: readPassToken() };
+      const payload = {
+        mode: state.mode,
+        text: text,
+        image: state.image,
+        pdf: state.pdf,
+        lang: state.lang,
+        passToken: readPassToken()
+      };
       if (state.scanId) payload.scanId = state.scanId;
       const r = await fetch('/api/analyze', {
         method: 'POST',
@@ -2356,11 +3185,12 @@
         return;
       }
       if (!data.ok) {
-        notice(esc(data.error || '분석에 실패했습니다.'), 'error');
+        notice(esc(data.error || t('notice.analyzeFail')), 'error');
         return;
       }
       if (data.access === 'full' && data.result) {
         state.lastResult = data.result;
+        state.lastPreview = null;
         if (data.pass) { state.pass = data.pass; }
         renderFull(data.result, data.pass);
         renderCommunity(data.community_reports);
@@ -2368,13 +3198,15 @@
         renderPassChip(state.pass || data.pass, false);
         notice('');
         scrollToResult();
-        toast('정밀 리포트가 열렸어요.');
+        toast(t('toast.reportOpen'));
       } else if (data.preview) {
         if (data.preview.scanId) {
           state.scanId = data.preview.scanId;
           savePending();
         }
         if (data.pass) { state.pass = data.pass; }
+        state.lastPreview = data.preview;
+        state.lastResult = null;
         renderPreview(data.preview);
         renderCommunity(data.community_reports);
         renderReportHelper(data);
@@ -2383,31 +3215,33 @@
       }
     } catch (err) {
       await finishScan();
-      notice('네트워크 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.', 'error');
+      notice(t('notice.network'), 'error');
     } finally {
       state.analyzing = false;
-      btn.innerHTML = ANALYZE_LABEL;
+      btn.innerHTML = '<svg aria-hidden="true"><use href="#i-scan"/></svg><span>' + esc(t('btn.analyze')) + '</span>';
       btn.disabled = false;
     }
   }
   $('analyzeBtn').onclick = analyze;
 
   function savePending() {
+    const base = {
+      mode: state.mode,
+      lang: state.lang,
+      text: $('textInput').value.trim(),
+      image: state.image,
+      pdf: state.pdf,
+      pdfName: state.pdfName,
+      pdfSize: state.pdfSize,
+      scanId: state.scanId
+    };
     try {
-      sessionStorage.setItem(PENDING_KEY, JSON.stringify({
-        mode: state.mode,
-        text: $('textInput').value.trim(),
-        image: state.image,
-        pdf: state.pdf,
-        pdfName: state.pdfName,
-        pdfSize: state.pdfSize,
-        scanId: state.scanId
-      }));
+      sessionStorage.setItem(PENDING_KEY, JSON.stringify(base));
     } catch (e) {
       // 큰 PDF는 sessionStorage 한도를 넘으므로 scanId만 남긴다(결제 후 같은 스캔을 다시 연다).
       try {
         sessionStorage.setItem(PENDING_KEY, JSON.stringify({
-          mode: state.mode, text: '', image: '', pdf: '', pdfName: '', pdfSize: 0, scanId: state.scanId
+          mode: state.mode, lang: state.lang, text: '', image: '', pdf: '', pdfName: '', pdfSize: 0, scanId: state.scanId
         }));
       } catch (e2) {}
     }
@@ -2427,15 +3261,11 @@
 
   // ---------------------------------------------------------------- 결과 렌더
   const LEVELS = {
-    danger: { label: '위험', icon: 'shield-alert', color: '#DE4339' },
-    warn: { label: '주의', icon: 'alert', color: '#C0760A' },
-    safe: { label: '안전', icon: 'check-circle', color: '#0E9D6E' }
+    danger: { key: 'level.danger', icon: 'shield-alert', color: '#DE4339' },
+    warn: { key: 'level.warn', icon: 'alert', color: '#C0760A' },
+    safe: { key: 'level.safe', icon: 'check-circle', color: '#0E9D6E' }
   };
   const GAUGE_LEN = 2 * Math.PI * 52;
-
-  function levelLabel(level) {
-    return level === 'danger' ? '위험' : level === 'safe' ? '안전' : '주의';
-  }
 
   function setVerdict(level, score) {
     const lv = (level === 'danger' || level === 'safe') ? level : 'warn';
@@ -2445,7 +3275,7 @@
 
     const pill = $('levelPill');
     pill.className = 'level-pill ' + lv;
-    pill.innerHTML = icon(meta.icon) + '<span id="levelText">' + meta.label + '</span>';
+    pill.innerHTML = icon(meta.icon) + '<span id="levelText">' + esc(t(meta.key)) + '</span>';
 
     const value = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
     $('gaugeFill').style.strokeDashoffset = String(GAUGE_LEN * (1 - value / 100));
@@ -2470,16 +3300,17 @@
     setVerdict(preview.level, preview.score);
     $('resSummary').textContent = preview.summary || '';
     const bits = [];
-    if (preview.reason_count) bits.push(`위험 신호 ${preview.reason_count}건`);
-    if (preview.detail_count) bits.push(`정밀 점검 항목 ${preview.detail_count}개`);
+    if (preview.reason_count) bits.push(t('teaser.reasons').replace('{n}', preview.reason_count));
+    if (preview.detail_count) bits.push(t('teaser.items').replace('{n}', preview.detail_count));
     const teaser = $('resTeaser');
     teaser.textContent = bits.length
-      ? bits.join(' · ') + ' 확인됨 — 세부 내용은 정밀 리포트에서 공개됩니다.'
-      : '세부 근거와 조치안은 정밀 리포트에서 공개됩니다.';
+      ? t('teaser.confirmed').replace('{bits}', bits.join(' · '))
+      : t('teaser.locked');
     teaser.classList.add('show');
     $('paywallBlock').hidden = false;
     $('fullArea').hidden = true;
     $('pricingCard').style.display = '';
+    applyPricing();
   }
 
   function renderPaywallState(data) {
@@ -2487,18 +3318,19 @@
     const box = $('resultBox');
     box.className = 'result show warn';
     $('levelPill').className = 'level-pill neutral';
-    $('levelPill').innerHTML = icon('lock') + '<span id="levelText">이용권 필요</span>';
+    $('levelPill').innerHTML = icon('lock') + '<span id="levelText">' + esc(t('level.locked')) + '</span>';
     $('scoreNum').textContent = '—';
     $('gaugeFill').style.strokeDashoffset = String(GAUGE_LEN);
-    $('resSummary').textContent = '무료 맛보기를 이미 사용하셨어요. 사진이나 PDF를 다시 올리면 정밀 리포트가 바로 만들어집니다.';
+    $('resSummary').textContent = t('teaser.summary');
     const teaser = $('resTeaser');
-    const price = priceInfo();
-    teaser.textContent = (price.eligible ? '첫 정밀 리포트 ' : '1회 정밀 리포트 ') + won(price.single)
-      + '원 또는 ' + won(price.pass) + '원 30일 패스로 계속 판독할 수 있어요.';
+    const label = priceLabels();
+    teaser.textContent = (label.first ? t('teaser.priceOptsFirst') : t('teaser.priceOpts'))
+      .replace('{single}', label.single)
+      .replace('{pass}', label.pass);
     teaser.classList.add('show');
     $('paywallBlock').hidden = true;
     $('fullArea').hidden = true;
-    notice('무료 맛보기 1회를 사용하셨습니다. 이용권을 선택하면 정밀 리포트가 열립니다.', '');
+    notice(t('notice.trialUsed'), '');
     openPayModal('single');
   }
 
@@ -2511,10 +3343,10 @@
     const reasons = Array.isArray(result.reasons) ? result.reasons : [];
     $('reasonCount').textContent = String(reasons.length);
     $('resReasons').innerHTML = reasons.length
-      ? reasons.map(r => `<li>${esc(r)}</li>`).join('')
-      : '<li>세부 위험 신호가 발견되지 않았습니다.</li>';
+      ? reasons.map(r => '<li>' + esc(r) + '</li>').join('')
+      : '<li>' + esc(t('item.noReasons')) + '</li>';
 
-    $('resAction').textContent = result.action || '특이사항이 없습니다.';
+    $('resAction').textContent = result.action || t('item.noAction');
 
     const details = result.details || {};
     const items = Array.isArray(details.items) ? details.items : [];
@@ -2522,21 +3354,21 @@
     $('resItems').innerHTML = items.length
       ? items.map((it) => {
           const sev = (it.severity === 'high' || it.severity === 'low') ? it.severity : 'medium';
-          const sevLabel = sev === 'high' ? '높음' : sev === 'low' ? '낮음' : '중간';
-          return `<div class="item">
-            <div class="item-top">
-              <h4>${esc(it.title || '확인 항목')}</h4>
-              <span class="sev ${sev}">위험도 ${sevLabel}</span>
-            </div>
-            <p class="item-detail">${esc(it.detail || '')}</p>
-            ${it.fix ? `<p class="item-fix">${icon('check')}<span>${esc(it.fix)}</span></p>` : ''}
-          </div>`;
+          const sevText = t('item.sev').replace('{level}', t('sev.' + sev));
+          return '<div class="item">' +
+            '<div class="item-top">' +
+              '<h4>' + esc(it.title || t('item.defaultTitle')) + '</h4>' +
+              '<span class="sev ' + sev + '">' + esc(sevText) + '</span>' +
+            '</div>' +
+            '<p class="item-detail">' + esc(it.detail || '') + '</p>' +
+            (it.fix ? '<p class="item-fix">' + icon('check') + '<span>' + esc(it.fix) + '</span></p>' : '') +
+          '</div>';
         }).join('')
-      : '<div class="item"><p class="item-detail">항목별 세부 내역이 없습니다.</p></div>';
+      : '<div class="item"><p class="item-detail">' + esc(t('item.none')) + '</p></div>';
 
     const steps = Array.isArray(details.next_steps) ? details.next_steps : [];
     $('nextStepsWrap').hidden = steps.length === 0;
-    $('resSteps').innerHTML = steps.map(s => `<li>${esc(s)}</li>`).join('');
+    $('resSteps').innerHTML = steps.map(s => '<li>' + esc(s) + '</li>').join('');
 
     const teaser = $('resTeaser');
     if (details.verdict_line) {
@@ -2548,15 +3380,17 @@
     }
 
     const meta = [];
-    meta.push('판독 시각 ' + new Date().toLocaleString('ko-KR', { hour12: false }));
-    if (pass && pass.active && pass.plan === 'pass30') meta.push(`안심 패스 D-${pass.daysLeft}`);
-    if (pass && pass.plan === 'single') meta.push(pass.credits > 0 ? `1회권 ${pass.credits}건 남음` : '1회권 사용 완료');
-    $('reportMeta').innerHTML = meta.map(m => `<span>${esc(m)}</span>`).join('');
+    meta.push(t('meta.time').replace('{time}', new Date().toLocaleString(locale(), { hour12: false })));
+    if (pass && pass.active && pass.plan === 'pass30') meta.push(t('pass.days').replace('{n}', pass.daysLeft));
+    if (pass && pass.plan === 'single') meta.push(pass.credits > 0 ? t('pass.credits').replace('{n}', pass.credits) : t('pass.used'));
+    $('reportMeta').innerHTML = meta.map(m => '<span>' + esc(m) + '</span>').join('');
     clearPending();
   }
 
   // ---------------------------------------------------------------- 커뮤니티 제보·신고 도우미
-  const AGENCY_SHORT = { police: '경찰청', kisa: 'KISA', fss: '금감원' };
+  function agencyLabel(draft) {
+    return draft.short || draft.agency || '';
+  }
 
   function resetCommunity() {
     $('communityBadge').hidden = true;
@@ -2578,9 +3412,12 @@
       badge.hidden = true;
       return;
     }
-    $('cbTitle').textContent = community.badge || '';
+    const people = community.reporter_total || 1;
+    $('cbTitle').textContent = isGlobal()
+      ? t('community.badge')
+      : (community.badge || '');
     $('cbList').innerHTML = community.matches.map(m =>
-      '<li>' + esc(m.value_masked) + ' · 제보 ' + (m.report_count || 0) + '건</li>'
+      '<li>' + esc(m.value_masked) + ' · ' + esc(t('community.reports').replace('{n}', m.report_count || 0)) + '</li>'
     ).join('');
     badge.hidden = false;
   }
@@ -2599,7 +3436,7 @@
     const link = $('rhLink');
     link.href = draft.url || 'https://ecrm.police.go.kr';
     const label = link.querySelector('span');
-    if (label) label.textContent = (AGENCY_SHORT[draft.id] || '기관') + ' 사이트 열기';
+    if (label) label.textContent = t('helper.openAgency').replace('{agency}', agencyLabel(draft));
     document.querySelectorAll('.rh-tab').forEach(tab => {
       tab.classList.toggle('on', tab.dataset.agency === draft.id);
     });
@@ -2608,13 +3445,14 @@
   function renderTargets() {
     const suspects = state.suspects || [];
     const el = $('rhTargets');
+    const prefix = '<b>' + esc(t('helper.targets')) + '</b> ';
     if (!suspects.length) {
-      el.innerHTML = '<b>제보 대상</b> 추출된 번호·링크가 없어 직접 확인이 필요합니다.';
+      el.innerHTML = prefix + esc(t('helper.targetsNone'));
       return;
     }
-    el.innerHTML = '<b>제보 대상</b> ' + suspects.map(s => {
+    el.innerHTML = prefix + suspects.map(s => {
       const label = esc(s.masked || s.value || '');
-      const count = s.report_count ? ' <em>(' + s.report_count + '건 제보됨)</em>' : '';
+      const count = s.report_count ? ' <em>' + esc(t('helper.reportedCount').replace('{n}', s.report_count)) + '</em>' : '';
       return label + count;
     }).join(' · ');
   }
@@ -2633,7 +3471,7 @@
     if (guide.drafts.every(d => d.id !== state.guideTab)) state.guideTab = guide.drafts[0].id;
     $('rhTabs').innerHTML = guide.drafts.map(d =>
       '<button type="button" class="rh-tab" role="tab" data-agency="' + esc(d.id) + '">' +
-      esc(AGENCY_SHORT[d.id] || d.agency) + '</button>'
+      esc(agencyLabel(d)) + '</button>'
     ).join('');
     $('rhTabs').querySelectorAll('.rh-tab').forEach(tab => {
       tab.addEventListener('click', () => {
@@ -2646,7 +3484,7 @@
 
     const btn = $('reportScamBtn');
     btn.disabled = suspects.length === 0;
-    btn.textContent = suspects.length ? '제보하기' : '제보할 대상 없음';
+    btn.textContent = suspects.length ? t('helper.reportBtn') : t('helper.reportNone');
     $('rhNotice').textContent = (guide.notice || []).join(' ');
     card.hidden = false;
   }
@@ -2678,7 +3516,7 @@
     const draft = currentDraft();
     if (!draft) return;
     const ok = await copyText(draft.body);
-    toast(ok ? '신고 내용을 복사했어요.' : '복사에 실패했어요. 본문을 길게 눌러 직접 복사해 주세요.');
+    toast(ok ? t('toast.copyOk') : t('toast.copyFail'));
   });
 
   $('reportScamBtn').addEventListener('click', async () => {
@@ -2686,7 +3524,7 @@
     const btn = $('reportScamBtn');
     const original = btn.textContent;
     btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span>제보 중…';
+    btn.innerHTML = '<span class="spinner"></span>' + esc(t('helper.reporting'));
     try {
       const r = await fetch('/api/report-scam', {
         method: 'POST',
@@ -2698,7 +3536,7 @@
       });
       const data = await r.json().catch(() => ({}));
       if (!data.ok) {
-        toast(esc(data.error || '제보를 접수하지 못했어요.'));
+        toast(esc(data.error || t('toast.reportFail')));
         btn.disabled = false;
         btn.textContent = original;
         return;
@@ -2708,23 +3546,23 @@
         renderTargets();
       }
       if (data.community_reports) renderCommunity(data.community_reports);
-      toast(data.message || '제보가 접수되었어요.');
-      btn.innerHTML = icon('check') + '<span>제보 완료</span>';
+      toast(isGlobal() ? t('toast.reportOk') : (data.message || t('toast.reportOk')));
+      btn.innerHTML = icon('check') + '<span>' + esc(t('helper.reported')) + '</span>';
       btn.disabled = true;
     } catch (e) {
-      toast('네트워크 오류로 제보하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      toast(t('toast.reportNet'));
       btn.disabled = false;
       btn.textContent = original;
     }
   });
 
-  // ---------------------------------------------------------------- 결제 (페이앱)
+  // ---------------------------------------------------------------- 결제
   document.querySelectorAll('button[data-plan]').forEach(btn => {
     btn.addEventListener('click', () => openPayModal(btn.dataset.plan));
   });
 
   $('passChip').addEventListener('click', () => {
-    if (state.pass && state.pass.active) { toast('이용권이 적용되어 있어요.'); return; }
+    if (state.pass && state.pass.active) { toast(t('toast.passActive')); return; }
     openPayModal('single');
   });
 
@@ -2733,21 +3571,53 @@
     return checked ? checked.value : '';
   }
 
+  function updatePaySheetForLang() {
+    const global = isGlobal();
+    $('payPhoneField').style.display = global ? 'none' : '';
+    $('payMethods').hidden = global;
+    $('globalMethods').hidden = !global;
+    $('sheetLead').textContent = t('sheet.lead');
+    const note = $('globalPayNote');
+    if (global) {
+      const checkout = globalCheckoutInfo();
+      note.textContent = checkout.configured
+        ? t('pg.ok')
+        : ((state.config && state.config.globalComingSoon) || t('pg.pending'));
+      note.hidden = false;
+    } else {
+      note.hidden = true;
+      note.textContent = '';
+    }
+    syncPlanHighlight();
+  }
+
   function syncPlanHighlight() {
     document.querySelectorAll('.pay-plan').forEach(el => {
       const input = el.querySelector('input');
       el.classList.toggle('checked', !!(input && input.checked));
     });
-    const spec = PLANS[selectedPlanKey()];
-    $('payGoBtn').textContent = spec
-      ? spec.amount.toLocaleString('ko-KR') + '원 결제창 열기'
-      : '결제창 열기';
+    const key = selectedPlanKey();
+    const label = priceLabels();
+    const price = key === 'pass30' ? label.pass : label.single;
+    if (isGlobal()) {
+      const checkout = globalCheckoutInfo();
+      const url = (checkout.urls || {})[key] || '';
+      $('payGoBtn').textContent = url
+        ? t('sheet.payAmount').replace('{price}', price)
+        : t('pg.pending');
+      $('payGoBtn').disabled = !url;
+      return;
+    }
+    $('payGoBtn').textContent = key
+      ? t('sheet.payAmount').replace('{price}', price)
+      : t('sheet.pay');
+    $('payGoBtn').disabled = false;
   }
 
   function openPayModal(planKey) {
-    const cfg = state.config || {};
-    if (cfg.payappConfigured === false) {
-      notice('결제 연동을 준비 중이에요. 준비되면 결제창이 열립니다. 그동안은 무료 맛보기 1회를 이용해 주세요.', 'error');
+    const global = isGlobal();
+    if (!global && (state.config || {}).payappConfigured === false) {
+      notice(t('notice.payPrepare'), 'error');
       $('pricingCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
@@ -2759,9 +3629,10 @@
     $('payMsg').textContent = '';
     $('payMsg').className = 'pay-msg';
     $('payGoBtn').disabled = false;
+    updatePaySheetForLang();
     syncPlanHighlight();
     $('payModalBg').classList.add('open');
-    setTimeout(() => $('payPhone').focus(), 120);
+    if (!global) setTimeout(() => $('payPhone').focus(), 120);
   }
 
   function closePayModal() {
@@ -2792,19 +3663,50 @@
     el.className = 'pay-msg' + (ok ? ' ok' : '');
   }
 
+  // 해외 결제: 설정된 체크아웃으로 보내고, 없으면 준비 중 안내만 한다.
+  async function startGlobalCheckout() {
+    const plan = selectedPlanKey();
+    if (!plan) { payMessage(t('sheet.choose')); return; }
+    const btn = $('payGoBtn');
+    btn.disabled = true;
+    const original = btn.textContent;
+    btn.innerHTML = '<span class="spinner"></span>' + esc(t('sheet.opening'));
+    payMessage('');
+    try {
+      const r = await fetch('/api/global/checkout?plan=' + encodeURIComponent(plan) + '&lang=' + state.lang, {
+        cache: 'no-store'
+      });
+      const data = await r.json().catch(() => ({}));
+      if (data.ok && data.url) {
+        window.location.href = data.url;
+        return;
+      }
+      const message = data.message || (state.config && state.config.globalComingSoon) || t('pg.pending');
+      payMessage(message);
+      notice(esc(message), '');
+      syncPlanHighlight();
+      applyPgStatus();
+    } catch (err) {
+      payMessage(t('sheet.network'));
+      btn.disabled = false;
+      btn.textContent = original;
+    }
+  }
+
   async function startPayappPayment() {
+    if (isGlobal()) { startGlobalCheckout(); return; }
     const spec = PLANS[selectedPlanKey()];
-    if (!spec) { payMessage('이용권을 선택해 주세요.'); return; }
+    if (!spec) { payMessage(t('sheet.choose')); return; }
     const phone = normalizePhone($('payPhone').value);
     if (!/^01[016789]\d{7,8}$/.test(phone)) {
-      payMessage('휴대폰 번호를 정확히 입력해 주세요. (예: 010-1234-5678)');
+      payMessage(t('sheet.phoneError'));
       $('payPhone').focus();
       return;
     }
     const btn = $('payGoBtn');
     btn.disabled = true;
     const original = btn.textContent;
-    btn.innerHTML = '<span class="spinner"></span>결제창을 여는 중이에요…';
+    btn.innerHTML = '<span class="spinner"></span>' + esc(t('sheet.opening'));
     payMessage('');
     try {
       try { localStorage.setItem(PHONE_KEY, phone); } catch (e) {}
@@ -2816,14 +3718,14 @@
       });
       const data = await r.json().catch(() => ({}));
       if (!data.ok || !data.payUrl) {
-        payMessage(data.error || '결제창을 열지 못했어요. 잠시 후 다시 시도해 주세요.');
+        payMessage(data.error || t('sheet.payFail'));
         btn.disabled = false;
         btn.textContent = original;
         return;
       }
       window.location.href = data.payUrl;
     } catch (err) {
-      payMessage('네트워크 오류가 발생했어요. 잠시 후 다시 시도해 주세요.');
+      payMessage(t('sheet.network'));
       btn.disabled = false;
       btn.textContent = original;
     }
@@ -2868,10 +3770,11 @@
     const params = new URLSearchParams(window.location.search);
     const orderId = params.get('payapp_order');
     if (!orderId) return;
-    history.replaceState({}, '', window.location.pathname);
-    const retryLink = '<a href="?payapp_order=' + encodeURIComponent(orderId) + '">다시 확인</a>';
+    const keep = params.get('lang') ? '?lang=' + encodeURIComponent(params.get('lang')) : '';
+    history.replaceState({}, '', window.location.pathname + keep);
+    const retryLink = '<a href="?payapp_order=' + encodeURIComponent(orderId) + '">' + esc(t('retry')) + '</a>';
 
-    notice('결제를 확인하고 있어요… 잠시만 기다려 주세요.');
+    notice(t('notice.checking'));
     let data = null;
     for (let i = 0; i < 5; i++) {
       data = await fetchPayappStatus(orderId);
@@ -2880,26 +3783,26 @@
     }
 
     if (!data) {
-      notice('결제 확인 중 네트워크 문제가 있었어요. ' + retryLink + '를 눌러 주세요.', 'error');
+      notice(t('notice.payNetErr').replace('{retry}', retryLink), 'error');
       return;
     }
     if (!data.ok) {
-      notice(esc(data.error || '주문을 확인하지 못했습니다.') + '<br>고객센터 이메일 h_yz1314@naver.com 으로 알려 주세요.', 'error');
+      notice(t('notice.orderFail').replace('{error}', esc(data.error || t('notice.analyzeFail'))).replace('{retry}', retryLink), 'error');
       return;
     }
     if (!data.paid) {
       restorePendingForm(readPending());
-      notice('아직 결제 완료가 확인되지 않았어요. 결제를 마치셨다면 ' + retryLink + '를 눌러 주세요.', '');
+      notice(t('notice.payNotDone').replace('{retry}', retryLink), '');
       return;
     }
 
     if (data.token) savePassToken(data.token);
     state.pass = data.pass || state.pass;
     renderPassChip(state.pass, false);
-    await loadConfig();  // 첫 구매 특가가 소진됐으면 가격 표기를 1,900원으로 갱신
+    await loadConfig();  // 첫 구매 특가가 소진됐으면 가격 표기를 갱신
 
     if (data.used) {
-      notice('이미 사용한 1회권 주문이에요. 새로 판독하려면 이용권을 다시 구매해 주세요.', '');
+      notice(t('notice.orderUsed'), '');
       return;
     }
 
@@ -2907,37 +3810,25 @@
     const usablePending = !!(pending && (pending.scanId || (pending.text && pending.text.trim()) || pending.image || pending.pdf));
     if (usablePending) {
       restorePendingForm(pending);
-      notice('결제 완료! 정밀 리포트를 만드는 중이에요…', 'ok');
+      notice(t('notice.payDoneRunning'), 'ok');
       await analyze();
       return;
     }
     clearPending();
-    notice('결제 완료! 이용권이 적용되었습니다. 사진이나 PDF를 올리면 정밀 리포트가 열립니다.', 'ok');
+    notice(t('notice.payDoneReady'), 'ok');
   }
-
-  // ---------------------------------------------------------------- 약관
-  function openModal(type) {
-    const p = priceInfo();
-    const singleLabel = p.single !== p.original
-      ? `1회 정밀 리포트(첫 구매 특가 ${won(p.single)}원, 정가 ${won(p.original)}원)`
-      : `1회 정밀 리포트(${won(p.single)}원)`;
-    const map = {
-      terms: ['이용약관', `본 서비스는 네이키드진컴퍼니(사업자등록번호 155-23-01782, 통신판매업신고 제 2025-서울광진-1204 호)가 제공하는 AI 기반 스미싱·중고거래·부동산·공문서·계약서 참고 판독 서비스입니다.\n\n1. 서비스 내용: 이용자가 업로드한 문자 캡처·중고거래 대화·등기부등본·공문서·고지서·계약서 이미지·PDF 또는 텍스트를 AI가 분석해 위험도와 근거, 권장 조치를 제공합니다.\n2. 무료 이용: 최초 1회에 한해 위험도·점수와 요약을 무료로 제공합니다.\n3. 유료 이용: ${singleLabel} 또는 30일 무제한 패스(${won(p.pass)}원) 결제 후 상세 분석을 열람할 수 있습니다.\n4. 한계: 분석 결과는 참고용이며 최종 법적·재무적 판단의 책임은 이용자 본인에게 있습니다. AI는 사실관계를 완전히 확인할 수 없습니다.\n5. 금지: 타인의 개인정보를 동의 없이 업로드하는 행위, 서비스 결과를 상업적으로 재판매하는 행위.`],
-      privacy: ['개인정보처리방침', '1. 수집 항목: 이용자가 업로드한 이미지·PDF 파일·텍스트, 결제 승인 정보(주문번호·결제수단·승인시각), 접속 기록.\n2. 이용 목적: AI 위험 판독, 결제 승인 및 이용권 발급, 고객 문의 대응.\n3. 보관: 업로드 원본은 분석 목적으로만 사용하며 판독 후 서버에 영구 저장하지 않습니다(결제 후 재열람을 위한 임시 보관은 최대 1시간). PDF는 서버에서 텍스트 추출·페이지 이미지 변환만 하고 원본 파일을 보관하지 않습니다.\n4. 제3자 제공: 결제 처리를 위해 페이앱(PayApp)에 결제 요청 정보(상품·금액·휴대폰 번호)를 전달하며, AI 분석을 위해 OpenAI API로 입력 내용이 전송됩니다. 그 외 제3자에게 제공하지 않습니다.\n5. 파기: 목적 달성 시 지체 없이 파기합니다.\n6. 문의: 고객센터 이메일 문의(h_yz1314@naver.com)'],
-      refund: ['환불 및 취소 규정', `1. ${singleLabel}: 리포트를 열람하기 전에는 결제일로부터 7일 이내 전액 환불됩니다. 리포트를 열람한 후에는 디지털 콘텐츠 제공이 완료된 것으로 보아 환불이 제한됩니다.\n2. 가족 안심 패스(${won(p.pass)}원 / 30일): 결제일로부터 7일 이내이고 서비스를 전혀 사용하지 않은 경우 전액 환불됩니다. 사용한 경우 잔여 기간을 일할 계산하여 환불합니다.\n3. 환불 요청: h_yz1314@naver.com 로 주문번호와 함께 요청해 주시면 영업일 3일 이내 처리합니다.\n4. 결제 오류·중복 결제: 확인 후 전액 환불합니다.`]
-    };
-    const item = map[type];
-    if (!item) return;
-    $('modalTitle').textContent = item[0];
-    $('modalBody').textContent = item[1];
-    $('modalBg').classList.add('open');
-  }
-  window.openModal = openModal;
 
   // ---------------------------------------------------------------- 시작
   (async function init() {
+    if (queryLang()) {
+      // URL로 언어를 지정하면 그 선택을 고정한다(?lang= 링크 공유용).
+      try { localStorage.setItem(LANG_KEY, queryLang()); } catch (e) {}
+    }
+    applyLang(state.lang);
     await loadConfig();
     await handlePayappReturn();
+    setMode(state.mode);
+    applyPricing();
   })();
 </script>
 </body>
