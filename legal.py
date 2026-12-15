@@ -127,7 +127,7 @@ def _biz_block(lang: str) -> str:
             ("Business Registration No.", COMPANY["reg_no"]),
             ("CEO", COMPANY["ceo_en"]),
             ("Address", COMPANY["address_en"]),
-            ("Mail-order business report", COMPANY["mail_order_ko"]),
+            ("Mail-order business report", "No. 2025-Seoul-Gwangjin-1204 (제 2025-서울광진-1204 호)"),
             ("Contact", mail),
             ("Hosting", COMPANY["hosting"]),
         ]
@@ -137,7 +137,7 @@ def _biz_block(lang: str) -> str:
             ("事業者登録番号", COMPANY["reg_no"]),
             ("代表者", "ホン・ヨジン（Hong Yeojin）"),
             ("所在地", "大韓民国 ソウル特別市 広津区 峨嵯山路40キル 40, 2階 202号"),
-            ("通信販売業届出番号", COMPANY["mail_order_ko"]),
+            ("通信販売業届出番号", "第2025-ソウル広津-1204号（제 2025-서울광진-1204 호）"),
             ("お問い合わせ", mail),
             ("ホスティング", COMPANY["hosting"]),
         ]
