@@ -63,6 +63,11 @@
     --sh-3: 0 30px 60px -30px rgba(15, 23, 42, .42);
 
     --ease: cubic-bezier(.22, 1, .36, 1);
+    --app-w: 720px;
+  }
+
+  @media (min-width: 1024px) {
+    :root { --app-w: 1080px; }
   }
 
   *, *::before, *::after { box-sizing: border-box; }
@@ -111,7 +116,7 @@
     border-bottom: 1px solid rgba(15, 23, 42, .055);
   }
   .topbar-in {
-    max-width: 720px;
+    max-width: var(--app-w);
     margin: 0 auto;
     padding: 9px 16px;
     padding-top: calc(9px + env(safe-area-inset-top));
@@ -168,13 +173,30 @@
   .app-main {
     position: relative;
     z-index: 1;
-    max-width: 720px;
+    max-width: var(--app-w);
     margin: 0 auto;
     padding: 16px 16px 40px;
     padding-bottom: calc(40px + env(safe-area-inset-bottom));
     display: flex;
     flex-direction: column;
     gap: 14px;
+  }
+
+  /* 모바일: 두 열 랩퍼를 풀어서 기존 세로 흐름을 그대로 유지한다 */
+  .columns { display: contents; }
+  .col-main, .col-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+
+  @media (min-width: 1024px) {
+    .app-main { gap: 18px; padding-top: 22px; }
+    .columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 368px;
+      gap: 20px;
+      align-items: start;
+    }
+    .col-side { position: sticky; top: 84px; }
+    .col-side .plans { grid-template-columns: 1fr; }
+    .col-side .pricing-desc { font-size: 12px; }
   }
 
   /* ---------------------------------------------------------- 히어로 */
@@ -1335,6 +1357,8 @@
 
   <div class="notice" id="globalNotice" role="status" aria-live="polite"></div>
 
+  <div class="columns">
+  <div class="col-main">
   <section class="panel" aria-label="판독기">
     <div class="segmented" role="tablist" aria-label="판독 종류">
       <span class="seg-thumb" id="segThumb" aria-hidden="true"></span>
@@ -1481,7 +1505,9 @@
 
     <p class="disclaimer" id="resDisclaimer">※ 본 분석 결과는 AI를 활용한 참고용 분석이며, 변호사법 등에 따른 법률 자문이나 공인 감정이 아닙니다. 최종 법적·재무적 결정 전 전문가의 확인을 권장합니다. 본 리포트는 법적 효력이나 최종 결정을 대신하지 않습니다.</p>
   </section>
+  </div>
 
+  <aside class="col-side">
   <section class="panel" id="pricingCard" aria-labelledby="pricingTitle">
     <div class="pricing-head">
       <svg aria-hidden="true"><use href="#i-card"/></svg>
@@ -1515,6 +1541,8 @@
     </div>
     <div class="pg-status" id="pgStatus">결제 수단 연결 상태를 확인하는 중…</div>
   </section>
+  </aside>
+  </div>
 
   <footer class="site-footer">
     <strong>상호명:</strong> 네이키드진컴퍼니 | <strong>사업자등록번호:</strong> 155-23-01782 | <strong>대표자:</strong> 홍여진<br>
