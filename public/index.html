@@ -360,22 +360,25 @@
   /* ---------------------------------------------------------- 탭 */
   /* ---------------------------------------------------- 판독 모드 칩(5종) */
   .mode-chips {
-    display: flex; flex-wrap: wrap; gap: 6px;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
     margin-bottom: 14px;
   }
   .mode-chip {
-    display: inline-flex; align-items: center; gap: 5px;
-    border: 1px solid var(--line);
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border: 1.5px solid var(--line);
     background: #fff;
     color: var(--ink-2);
-    font: inherit; font-size: 12.4px; font-weight: 700;
-    padding: 8px 12px;
-    border-radius: 999px;
+    font: inherit; font-size: 15px; font-weight: 700;
+    padding: 12px 12px;
+    border-radius: 14px;
     cursor: pointer;
+    white-space: nowrap;
     -webkit-tap-highlight-color: transparent;
     transition: background .22s ease, color .22s ease, border-color .22s ease, box-shadow .22s ease, transform .18s var(--ease);
   }
-  .mode-chip svg { width: 14px; height: 14px; opacity: .8; transition: opacity .2s, color .2s; }
+  .mode-chip svg { width: 18px; height: 18px; flex-shrink: 0; opacity: .85; transition: opacity .2s, color .2s; }
   .mode-chip:hover { border-color: #C6D3E3; }
   .mode-chip.active {
     color: #fff;
@@ -385,13 +388,17 @@
   }
   .mode-chip.active svg { opacity: 1; color: #8DF2E4; }
   .mode-chip:active { transform: scale(.97); }
-  @media (max-width: 420px) { .mode-chip { font-size: 12px; padding: 7px 10px; } }
+  @media (max-width: 520px) {
+    .mode-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .mode-chip { font-size: 14.5px; padding: 12px 10px; }
+    .mode-chip:last-child { grid-column: 1 / -1; }
+  }
 
   .mode-note {
-    margin: -6px 0 12px;
-    font-size: 12px;
-    color: var(--muted);
-    line-height: 1.5;
+    margin: -2px 0 14px;
+    font-size: 13.5px;
+    color: var(--ink-2);
+    line-height: 1.55;
   }
 
   /* ---------------------------------------------------------- 업로드 */
