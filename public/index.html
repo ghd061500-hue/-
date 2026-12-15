@@ -2110,6 +2110,8 @@
       'pg.checking': '결제 수단 연결 상태를 확인하는 중…',
       'pg.ok': '카드 · 카카오페이 · 네이버페이 · 토스페이로 결제할 수 있어요 (페이앱)',
       'pg.pending': '결제 연동 정보가 아직 준비되지 않았어요. 준비되면 결제창이 열립니다.',
+      'global.soon': '해외 카드·Apple Pay 결제는 곧 열립니다 — 지금은 무료 맛보기를 이용할 수 있어요.',
+      'global.paySoon': '카드·Apple Pay 준비 중',
       'pg.error': '서버 상태를 확인하지 못했습니다. 새로고침 후 다시 시도해 주세요.',
       'notice.payPending': '결제 연동을 준비 중입니다. 지금은 <b>무료 맛보기 1회</b>로 위험도와 요약을 확인하실 수 있어요.',
       'sheet.title': '이용권 결제',
@@ -2313,6 +2315,8 @@
       'pg.checking': 'Checking the payment connection…',
       'pg.ok': 'Pay by card or Apple Pay at checkout',
       'pg.pending': 'Card payments are not connected yet. The checkout opens as soon as it is ready.',
+      'global.soon': 'Global card & Apple Pay checkout is opening soon — free preview is available now',
+      'global.paySoon': 'Card & Apple Pay — coming soon',
       'pg.error': 'Could not reach the server. Please refresh and try again.',
       'notice.payPending': 'Card payments are being connected. For now you can use the <b>free preview</b> to see the risk score and summary.',
       'sheet.title': 'Checkout',
@@ -2516,6 +2520,8 @@
       'pg.checking': '決済手段の接続状態を確認中…',
       'pg.ok': 'カード・Apple Payで決済できます',
       'pg.pending': 'カード決済はまだ準備中です。準備ができ次第、決済画面が開きます。',
+      'global.soon': '海外カード・Apple Pay決済はまもなく開始します — 今すぐ無料プレビューをご利用いただけます',
+      'global.paySoon': 'カード・Apple Pay 準備中',
       'pg.error': 'サーバー状態を確認できませんでした。再読み込みしてお試しください。',
       'notice.payPending': '決済の連携を準備中です。今は<b>無料プレビュー</b>で危険度と要約を確認できます。',
       'sheet.title': '利用券の購入',
@@ -2816,7 +2822,7 @@
     if (isGlobal()) {
       const checkout = globalCheckoutInfo();
       el.className = 'pg-status' + (checkout.configured ? '' : ' pending');
-      el.textContent = checkout.configured ? t('pg.ok') : (state.config && state.config.globalComingSoon) || t('pg.pending');
+      el.textContent = checkout.configured ? t('pg.ok') : t('global.soon');
       return;
     }
     if ((state.config || {}).payappConfigured) {
@@ -3580,9 +3586,7 @@
     const note = $('globalPayNote');
     if (global) {
       const checkout = globalCheckoutInfo();
-      note.textContent = checkout.configured
-        ? t('pg.ok')
-        : ((state.config && state.config.globalComingSoon) || t('pg.pending'));
+      note.textContent = checkout.configured ? t('pg.ok') : t('global.soon');
       note.hidden = false;
     } else {
       note.hidden = true;
@@ -3604,7 +3608,7 @@
       const url = (checkout.urls || {})[key] || '';
       $('payGoBtn').textContent = url
         ? t('sheet.payAmount').replace('{price}', price)
-        : t('pg.pending');
+        : t('global.paySoon');
       $('payGoBtn').disabled = !url;
       return;
     }
@@ -3681,7 +3685,7 @@
         window.location.href = data.url;
         return;
       }
-      const message = data.message || (state.config && state.config.globalComingSoon) || t('pg.pending');
+      const message = t('global.soon') || data.message;
       payMessage(message);
       notice(esc(message), '');
       syncPlanHighlight();
