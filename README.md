@@ -64,7 +64,36 @@
 | POST | `/api/payapp/request` | `{plan: "single"\|"pass30", phone: "010..."}` → `{ok, orderId, payUrl, amount, originalAmount, welcomePrice}` (금액은 서버가 결정) |
 | POST | `/api/payapp/feedback` | 페이앱 웹노티. 서명·금액 검증 후 주문 상태 반영, 항상 `SUCCESS`/`FAIL` 평문 응답 |
 | GET | `/api/payapp/status?order_id=...` | 주문 상태 확인. `paid`면 `sc_pass` 쿠키 + `token` 발급(첫 결제면 `sc_used_welcome`도 함께 발급), 미결제면 `{ok, paid:false}` |
+| POST | `/api/report-scam` | 사기 제보 DB. `{mode, targets:[{type:"phone"\|"domain"\|"url"\|"account", value}]}` (최대 5개) → `{ok, saved, duplicates, targets, suspects, community_reports, message}`. 같은 세션/IP의 24시간 내 중복은 세지 않고, 시간당 20건을 넘으면 429 |
 | GET | `/api/health` | 헬스 체크 |
+
+## 신고 도우미 · 사기 제보 DB
+
+### 1. 공식 기관 신고 도우미
+- 판독 결과(카테고리 · 위험도 점수 · 요약 · 핵심 근거 · 추출된 의심 번호·링크·계좌)를 조합해
+  **경찰청(ecrm.police.go.kr) · KISA 불법스팸대응센터(spam.kisa.or.kr) · 금감원 보이스피싱 지킴이(www.fss.or.kr)**
+  양식에 바로 붙여넣을 신고용 요약문 3종을 서버가 만든다(`scam_reports.build_report_guide`).
+- 응답의 `report_guide.drafts[]`에 기관별 제목·본문·글자수가, `report_guide.links[]`에 공식 링크가 들어간다.
+  화면은 결과 영역 하단의 ‘공식 기관 신고 도우미’ 카드에서 기관 탭 → 본문 미리보기 → **원클릭 복사** → 바로가기 버튼으로 쓴다.
+- 본문에는 “외부 기관 사이트에서 본인인증 후 복사한 내용을 붙여넣어 접수하세요”와 허위 신고 주의 문구가 함께 들어간다.
+- 무료 맛보기(preview)에서는 잠금 해제되는 세부 근거를 신고서에 넣지 않고 요약·의심 대상만 담는다(정밀 리포트는 근거·조치안까지 포함).
+
+### 2. 자체 사기 제보 누적 DB
+- SQLite 테이블 `scam_reports`(대상별 누적 건수)와 `scam_report_events`(제보 1건 = 1행, 중복 방지·집계용).
+  - `scam_reports`: `target_key`(정규화 키), `target_type`, `target_value`, `host`, `mode`, `report_count`,
+    `reporter_count`, `first_reported_at`, `last_reported_at` — `UNIQUE(target_key, mode)`.
+- 정규화: 전화번호는 숫자만(`010-1234-5678` = `01012345678`, `+82 10 …` 동일), 도메인은 소문자 호스트에서 `www.` 제거,
+  URL은 호스트+경로(소문자·쿼리 제거), 계좌번호는 숫자 10~16자리면서 전화번호가 아닌 것.
+- **저장 범위**: 추출된 의심 값만 남기고 문자·서류·대화 원문은 저장하지 않는다. 계좌번호는 원문 대신 SHA-256 앞 24자 키와
+  마스킹 표기(`110-****-6789`)만 보관한다.
+- 어뷰징 방지: 같은 세션(쿠키 `sc_rid`)+IP는 같은 대상을 **24시간** 동안 다시 제보해도 새로 세지 않고,
+  같은 IP는 **1시간** 안에 같은 대상을 다시 제보할 수 없다. IP당 시간당 20건을 넘으면 429.
+- 판독 시 `/api/analyze`가 입력 텍스트·PDF 텍스트·AI 결과에서 의심 번호·도메인·계좌를 추출해 DB와 대조하고,
+  일치하면 `community_reports`를 내려준다. 화면은 결과 상단에
+  **“⚠️ 세이프체크 이용자 N명이 사기·스미싱으로 제보한 번호/링크입니다”** 경고 배지를 보여 준다.
+- 결과 화면의 **‘제보하기’** 버튼이 추출된 대상만 `POST /api/report-scam`으로 보낸다.
+- ⚠️ 영속성: 기본 DB는 `/tmp`라 Render 무료 플랜에서 재시작·재배포 시 제보가 사라진다.
+  Render Disk를 `/var/data`에 붙이면(유료) `db_path()`가 자동으로 그곳을 쓴다(`SAFECHECK_DB`로도 지정 가능).
 
 ## PDF 판독
 
@@ -87,7 +116,8 @@
 | `PAYAPP_REQUESTKEY` | 결제 시 | 페이앱 결제 KEY (요청·웹노티 해시) |
 | `PASS_SIGNING_SECRET` | 권장 | 이용권 서명 키. 없으면 `TOSS_SECRET_KEY` → `APP_SECRET` → `SESSION_SECRET` → 내장 기본값 순으로 대체 |
 | `PUBLIC_BASE_URL` | 선택 | `feedbackurl`·`returnurl`에 쓸 외부 주소(기본: 요청 호스트) |
-| `SAFECHECK_DB` | 선택 | 주문 DB 경로(기본 `/tmp/safecheck_payapp.db`) |
+| `SAFECHECK_DB` | 선택 | 주문·제보 DB 경로(기본: `/var/data`가 있으면 그곳, 아니면 `/tmp/safecheck_payapp.db`) |
+| `SAFECHECK_DATA_DIR` | 선택 | 영속 디스크 마운트 경로를 직접 지정할 때(예: Render Disk) |
 | `COOKIE_SECURE` | 선택 | `1`이면 쿠키 Secure 강제(로컬 http 테스트용으로 끔) |
 
 네 키 중 하나라도 비어 있으면 `/api/config`가 `payappConfigured: false`를 돌려주고,
@@ -110,6 +140,8 @@ python3 -m unittest discover -s tests -v
 
 OpenAI·페이앱 호출은 모두 가짜 응답으로 대체해 결제 요청 파라미터, 웹노티 해시·금액 위변조 거절,
 상태 조회 쿠키 발급, 1회권 중복 발급 차단, 무료 맛보기 제한, 위조 토큰 거절 등을 검증한다.
+`tests/test_reports.py`는 번호·도메인·계좌 정규화, 의심 값 추출(공식 도메인 제외), 제보 저장·중복 방지·IP 제한·
+원문 미저장(계좌 해시), 판독 응답의 `community_reports` 배지와 기관별 신고서 초안까지 검증한다.
 PDF는 테스트 안에서 실제 최소 PDF를 만들어(글자 PDF · 스캔 이미지 PDF · 암호 걸린 PDF) 텍스트 추출·페이지 렌더링·
 오류 안내(용량/페이지/암호/손상)·multipart 업로드까지 확인한다.
 

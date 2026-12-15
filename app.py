@@ -9,6 +9,10 @@
 - 패스는 HMAC 서명 토큰(쿠키 + X-Pass-Token)으로 발급되어 Render가 재시작해도 유지된다.
 - 입력은 사진(base64)뿐 아니라 PDF 파일도 받는다. PDF는 텍스트를 추출하고 앞 몇 페이지를
   그림으로 렌더링해 Vision 모델에 함께 넘긴다(스캔 PDF·표·등기부등본 레이아웃 대응).
+- 신고 도우미: 판독 결과를 경찰청·KISA·금감원 양식에 붙여넣을 신고서 초안으로 만들고
+  공식 사이트 바로가기를 함께 준다(scam_reports.build_report_guide).
+- 사기 제보 DB: 추출된 의심 번호·도메인·계좌를 SQLite(scam_reports 테이블)에 누적해, 판독할 때
+  제보 이력이 있으면 response의 community_reports로 경고 배지를 내려 준다. 원문은 저장하지 않는다.
 """
 
 import base64
@@ -27,6 +31,8 @@ from urllib.parse import parse_qs, quote
 
 import requests
 from flask import Flask, jsonify, make_response, redirect, request, send_from_directory
+
+import scam_reports
 
 try:  # PyMuPDF 1.24+ 모듈명은 pymupdf, 예전 이름은 fitz 다.
     import pymupdf as fitz
@@ -51,6 +57,10 @@ PASS_COOKIE = "sc_pass"
 TRIAL_COOKIE = "sc_trial"
 TRIAL_TTL = 60 * 60 * 24 * 365  # 무료 맛보기 기록 보존 1년
 PASS_HEADER = "X-Pass-Token"
+
+# 제보(사기 DB) 어뷰징 방지용 이용자 식별 쿠키. 값은 임의 문자열이고, DB에는 해시만 남긴다.
+REPORT_SESSION_COOKIE = "sc_rid"
+REPORT_SESSION_TTL = 60 * 60 * 24 * 365
 
 # 첫 구매 특가 소진 표시(서명 쿠키). 쿠키를 지워도 주문 DB의 같은 번호 결제 이력이 남아
 # 서버가 다시 1,000원을 주지 않는다.
@@ -337,6 +347,40 @@ def json_response(payload, status=200, pass_token=None, pass_max_age=None, set_t
     return resp
 
 
+# ---------------------------------------------------------------- 커뮤니티 제보(사기 DB)
+def report_identity():
+    """제보자 식별: 세션 쿠키 + IP를 서버 비밀키로 해시한다(원문 IP·쿠키는 저장하지 않는다)."""
+    forwarded = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    ip = forwarded or (request.remote_addr or "")
+    session_id = (request.cookies.get(REPORT_SESSION_COOKIE) or "").strip()
+    new_session = not session_id
+    if new_session:
+        session_id = secrets.token_urlsafe(16)
+    seed = signing_secret()
+    if isinstance(seed, bytes):
+        seed = seed.hex()
+    reporter_hash = hashlib.sha256(
+        (seed + "|sid|" + session_id + "|" + ip).encode("utf-8")
+    ).hexdigest()[:32]
+    ip_hash = hashlib.sha256((seed + "|ip|" + ip).encode("utf-8")).hexdigest()[:32]
+    return session_id, reporter_hash, ip_hash, new_session
+
+
+def community_context(result, mode, text="", include_detail=True):
+    """판독 결과에서 의심 번호·링크를 추출해 제보 DB와 대조하고 신고서 초안을 만든다."""
+    suspects = scam_reports.extract_suspects(text, result)
+    community = scam_reports.lookup_community(db_path(), suspects)
+    suspects = scam_reports.attach_community(suspects, community)
+    guide = scam_reports.build_report_guide(
+        result, mode, suspects, include_detail=include_detail, community=community
+    )
+    return {
+        "suspects": suspects,
+        "community_reports": community,
+        "report_guide": guide,
+    }
+
+
 # ---------------------------------------------------------------- 대기 중인 스캔(결제 후 즉시 열람용)
 _PENDING: dict = {}
 _PENDING_LOCK = threading.Lock()
@@ -344,7 +388,7 @@ PENDING_TTL = 60 * 60
 
 
 
-def store_pending(result: dict, mode: str) -> str:
+def store_pending(result: dict, mode: str, text: str = "") -> str:
     scan_id = secrets.token_urlsafe(18)
     now = time.time()
     with _PENDING_LOCK:
@@ -355,7 +399,7 @@ def store_pending(result: dict, mode: str) -> str:
             oldest = sorted(_PENDING.items(), key=lambda kv: kv[1]["ts"])[:100]
             for key, _ in oldest:
                 _PENDING.pop(key, None)
-        _PENDING[scan_id] = {"result": result, "mode": mode, "ts": now}
+        _PENDING[scan_id] = {"result": result, "mode": mode, "text": text or "", "ts": now}
     return scan_id
 
 
@@ -407,7 +451,16 @@ _DB_READY: set = set()
 
 
 def db_path() -> str:
-    return (os.environ.get("SAFECHECK_DB") or "").strip() or DEFAULT_DB_PATH
+    """DB 파일 경로. `SAFECHECK_DB` > 영속 디스크(`SAFECHECK_DATA_DIR`/`/var/data`) > /tmp."""
+    configured = (os.environ.get("SAFECHECK_DB") or "").strip()
+    if configured:
+        return configured
+    # Render Disk를 /var/data에 붙이면 재시작·재배포에도 주문·제보 기록이 남는다.
+    candidates = [(os.environ.get("SAFECHECK_DATA_DIR") or "").strip(), "/var/data"]
+    for candidate in candidates:
+        if candidate and os.path.isdir(candidate) and os.access(candidate, os.W_OK):
+            return os.path.join(candidate, "safecheck.db")
+    return DEFAULT_DB_PATH
 
 
 def _connect():
@@ -1053,17 +1106,21 @@ def analyze():
         if pending:
             if payload:
                 take_pending(scan_id)
-                return _grant_full(payload, pending["result"])
+                extras = community_context(pending["result"], pending["mode"], pending.get("text", ""))
+                return _grant_full(payload, pending["result"], extras)
             preview = build_preview(pending["result"])
             preview["scanId"] = scan_id
-            return json_response(
-                {
-                    "ok": True,
-                    "access": "preview",
-                    "preview": preview,
-                    "paywall": {"reason": "trial_used" if trial_used() else "trial", "pricing": _pricing()},
-                }
+            teaser = community_context(
+                pending["result"], pending["mode"], pending.get("text", ""), include_detail=False
             )
+            body = {
+                "ok": True,
+                "access": "preview",
+                "preview": preview,
+                "paywall": {"reason": "trial_used" if trial_used() else "trial", "pricing": _pricing()},
+            }
+            body.update(teaser)
+            return json_response(body)
         # 결제 후 돌아왔지만 임시 보관(1시간)이 지난 스캔이면 사진·PDF를 다시 받아야 한다.
         if not text and not image_b64 and not pdf_bytes:
             return json_response(
@@ -1111,21 +1168,76 @@ def analyze():
         return json_response({"ok": False, "error": message}, status)
 
     if payload:
-        return _grant_full(payload, result)
+        return _grant_full(payload, result, community_context(result, mode, text))
 
     # 첫 무료 맛보기
-    new_scan_id = store_pending(result, mode)
+    new_scan_id = store_pending(result, mode, text)
     preview = build_preview(result)
     preview["scanId"] = new_scan_id
-    return json_response(
+    body = {
+        "ok": True,
+        "access": "preview",
+        "preview": preview,
+        "paywall": {"reason": "trial", "pricing": _pricing()},
+    }
+    body.update(community_context(result, mode, text, include_detail=False))
+    return json_response(body, set_trial=True)
+
+
+@app.post("/api/report-scam")
+def report_scam():
+    """추출된 의심 번호·도메인·계좌를 세이프체크 사기 DB에 제보한다.
+
+    저장하는 것은 정규화된 의심 값뿐이며, 문자·서류·대화 원문은 저장하지 않는다.
+    """
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        data = request.form.to_dict() if request.form else {}
+    targets = data.get("targets")
+    if targets is None and (data.get("type") or data.get("value")):
+        targets = [{"type": data.get("type"), "value": data.get("value")}]
+    mode = scam_reports.normalize_mode(data.get("mode"))
+
+    session_id, reporter_hash, ip_hash, new_session = report_identity()
+    try:
+        stored = scam_reports.submit_reports(db_path(), targets, mode, reporter_hash, ip_hash)
+    except scam_reports.ReportError as exc:
+        resp = json_response({"ok": False, "code": exc.code, "error": exc.message}, exc.status)
+        if new_session:
+            resp.set_cookie(REPORT_SESSION_COOKIE, session_id, **cookie_kwargs(REPORT_SESSION_TTL))
+        return resp
+
+    normalized = []
+    for item in (targets or []):
+        if isinstance(item, dict):
+            target = scam_reports.normalize_target(item.get("type"), item.get("value"))
+            if target:
+                normalized.append({
+                    "type": target["type"],
+                    "value": target["value"] or target["masked"],
+                    "key": target["key"],
+                })
+    community = scam_reports.lookup_community(db_path(), normalized)
+    suspects = scam_reports.attach_community(normalized, community)
+
+    if stored["saved"]:
+        message = "제보해 주셔서 고마워요. 같은 번호·링크를 받은 다른 이용자에게 경고 배지로 보여집니다."
+    else:
+        message = "이미 제보된 대상이에요. 같은 대상의 중복 제보는 새로 세지 않았습니다."
+    resp = json_response(
         {
             "ok": True,
-            "access": "preview",
-            "preview": preview,
-            "paywall": {"reason": "trial", "pricing": _pricing()},
-        },
-        set_trial=True,
+            "saved": stored["saved"],
+            "duplicates": stored["duplicates"],
+            "targets": stored["targets"],
+            "suspects": suspects,
+            "community_reports": community,
+            "message": message,
+        }
     )
+    if new_session:
+        resp.set_cookie(REPORT_SESSION_COOKIE, session_id, **cookie_kwargs(REPORT_SESSION_TTL))
+    return resp
 
 
 def _pricing() -> dict:
@@ -1147,8 +1259,9 @@ def _pricing() -> dict:
     return plans
 
 
-def _grant_full(payload: dict, result: dict):
+def _grant_full(payload: dict, result: dict, extras=None):
     """정밀 리포트 지급. 1회권이면 크레딧 1개 차감 후 갱신 토큰 재발급."""
+    extras = dict(extras or {})
     info = pass_status(payload)
     if normalize_plan(payload.get("plan")) == "single":
         remaining = int(payload.get("credits") or 0) - 1
@@ -1158,18 +1271,22 @@ def _grant_full(payload: dict, result: dict):
             updated["iat"] = int(time.time())
             token = sign_token(updated)
             _consume_order(payload.get("oid"))
+            body = {
+                "ok": True,
+                "access": "full",
+                "result": result,
+                "pass": pass_status(updated),
+            }
+            body.update(extras)
             return json_response(
-                {
-                    "ok": True,
-                    "access": "full",
-                    "result": result,
-                    "pass": pass_status(updated),
-                },
+                body,
                 pass_token=token,
                 pass_max_age=max(0, int(updated["exp"]) - int(time.time())),
             )
+    body = {"ok": True, "access": "full", "result": result, "pass": info}
+    body.update(extras)
     return json_response(
-        {"ok": True, "access": "full", "result": result, "pass": info},
+        body,
         pass_token=sign_token(payload),
         pass_max_age=max(0, int(payload["exp"]) - int(time.time())),
     )

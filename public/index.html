@@ -1292,6 +1292,150 @@
   }
   @keyframes spin { to { transform: rotate(360deg); } }
 
+  /* ---------------------------------------------------------- 커뮤니티 제보 배지 */
+  .community-badge {
+    display: flex; align-items: flex-start; gap: 10px;
+    margin-top: 14px;
+    padding: 13px 14px;
+    border-radius: var(--r-md);
+    background: linear-gradient(180deg, #FFF8EA 0%, #FFF1DA 100%);
+    border: 1px solid #F2D8A6;
+    box-shadow: 0 12px 24px -22px rgba(192, 118, 10, .85);
+    animation: rise .45s var(--ease) both;
+  }
+  .community-badge .cb-icon {
+    flex: 0 0 auto;
+    width: 24px; height: 24px;
+    border-radius: 8px;
+    display: grid; place-items: center;
+    background: rgba(192, 118, 10, .14);
+    color: #9A5E05;
+    margin-top: 1px;
+  }
+  .community-badge .cb-icon svg { width: 14px; height: 14px; }
+  .cb-copy { min-width: 0; }
+  .cb-copy strong {
+    display: block;
+    font-size: 13.2px;
+    font-weight: 800;
+    line-height: 1.45;
+    letter-spacing: -.02em;
+    color: #7A4A04;
+    word-break: keep-all;
+  }
+  .cb-list {
+    list-style: none;
+    margin: 7px 0 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .cb-list li {
+    font-size: 11.3px;
+    font-weight: 700;
+    color: #8A5A10;
+    background: rgba(255, 255, 255, .78);
+    border: 1px solid #F0DDB8;
+    border-radius: 999px;
+    padding: 3px 8px;
+  }
+
+  /* ---------------------------------------------------------- 신고 도우미 */
+  .report-helper {
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    background: #fff;
+    box-shadow: var(--sh-1);
+    animation: rise .5s var(--ease) both;
+  }
+  .rh-head { display: flex; align-items: flex-start; gap: 10px; }
+  .rh-head .rh-ico {
+    flex: 0 0 auto;
+    width: 32px; height: 32px;
+    border-radius: 10px;
+    display: grid; place-items: center;
+    background: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+  .rh-head .rh-ico svg { width: 16px; height: 16px; }
+  .rh-head h3 {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: -.02em;
+    color: var(--ink);
+  }
+  .rh-head p {
+    margin: 3px 0 0;
+    font-size: 11.8px;
+    line-height: 1.55;
+    color: var(--muted);
+    word-break: keep-all;
+  }
+  .rh-tabs { display: flex; gap: 6px; margin: 13px 0 10px; overflow-x: auto; padding-bottom: 2px; }
+  .rh-tab {
+    flex: 0 0 auto;
+    border: 1.5px solid var(--line);
+    background: #FCFDFF;
+    color: var(--body);
+    border-radius: 999px;
+    padding: 7px 13px;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: border-color .2s, background .2s, color .2s;
+  }
+  .rh-tab.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+  .rh-draft {
+    margin: 0;
+    padding: 12px 13px;
+    max-height: 240px;
+    overflow: auto;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line);
+    background: var(--sub);
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 12.1px;
+    line-height: 1.68;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .rh-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+  .rh-actions .btn { flex: 1 1 44%; padding: 11px 12px; font-size: 12.6px; border-radius: 12px; }
+  .rh-actions .btn svg { width: 14px; height: 14px; }
+  .rh-targets {
+    margin: 12px 0 0;
+    font-size: 11.6px;
+    line-height: 1.6;
+    color: var(--body);
+    word-break: keep-all;
+  }
+  .rh-targets b { font-weight: 800; color: var(--ink-2); }
+  .rh-report {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 13px;
+    border-top: 1px dashed var(--line);
+  }
+  .rh-report strong { display: block; font-size: 12.8px; font-weight: 800; color: var(--ink); letter-spacing: -.02em; }
+  .rh-report p { margin: 3px 0 0; font-size: 11.3px; line-height: 1.5; color: var(--muted); word-break: keep-all; }
+  .rh-report .btn { flex: 0 0 auto; width: auto; padding: 11px 14px; font-size: 12.6px; border-radius: 12px; }
+  .rh-notice {
+    margin: 11px 0 0;
+    font-size: 11.1px;
+    line-height: 1.55;
+    color: var(--muted);
+    word-break: keep-all;
+  }
+
   @media (max-width: 400px) {
     .app-main { padding-left: 12px; padding-right: 12px; }
     .panel { padding: 14px; }
@@ -1514,6 +1658,14 @@
       </div>
     </div>
 
+    <div class="community-badge" id="communityBadge" hidden>
+      <span class="cb-icon"><svg aria-hidden="true"><use href="#i-shield-alert"/></svg></span>
+      <div class="cb-copy">
+        <strong id="cbTitle"></strong>
+        <ul class="cb-list" id="cbList"></ul>
+      </div>
+    </div>
+
     <p class="teaser" id="resTeaser"></p>
 
     <div class="paywall" id="paywallBlock" hidden>
@@ -1592,6 +1744,35 @@
 
       <div class="report-meta" id="reportMeta"></div>
     </div>
+
+    <section class="report-helper" id="reportHelper" hidden>
+      <div class="rh-head">
+        <span class="rh-ico"><svg aria-hidden="true"><use href="#i-stamp"/></svg></span>
+        <div>
+          <h3>공식 기관 신고 도우미</h3>
+          <p>판독 결과로 만든 신고용 요약문이에요. 복사해서 기관 양식에 붙여넣으면 됩니다.</p>
+        </div>
+      </div>
+      <div class="rh-tabs" id="rhTabs" role="tablist" aria-label="신고 기관 선택"></div>
+      <pre class="rh-draft" id="rhDraft" tabindex="0"></pre>
+      <div class="rh-actions">
+        <button type="button" class="btn btn-primary" id="rhCopyBtn">
+          <svg aria-hidden="true"><use href="#i-doc"/></svg><span>신고 내용 복사</span>
+        </button>
+        <a class="btn btn-ghost" id="rhLink" href="https://ecrm.police.go.kr" target="_blank" rel="noopener noreferrer">
+          <svg aria-hidden="true"><use href="#i-scan"/></svg><span>기관 사이트 열기</span>
+        </a>
+      </div>
+      <p class="rh-targets" id="rhTargets"></p>
+      <div class="rh-report">
+        <div>
+          <strong>세이프체크 사기 DB에 제보하기</strong>
+          <p>추출된 의심 번호·링크·계좌만 저장하며, 문자·서류 원문은 저장하지 않습니다.</p>
+        </div>
+        <button type="button" class="btn btn-accent" id="reportScamBtn">제보하기</button>
+      </div>
+      <p class="rh-notice" id="rhNotice"></p>
+    </section>
 
     <p class="disclaimer" id="resDisclaimer">※ 본 분석 결과는 AI를 활용한 참고용 분석이며, 변호사법 등에 따른 법률 자문이나 공인 감정이 아닙니다. 최종 법적·재무적 결정 전 전문가의 확인을 권장합니다. 본 리포트는 법적 효력이나 최종 결정을 대신하지 않습니다.</p>
   </section>
@@ -1757,6 +1938,10 @@
     pass: null,
     config: null,
     lastResult: null,
+    suspects: [],
+    guide: null,
+    guideTab: 'police',
+    community: null,
     analyzing: false
   };
 
@@ -2152,6 +2337,7 @@
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span><span>AI가 파일을 읽고 있어요…</span>';
     notice('');
+    resetCommunity();
     startScan();
 
     try {
@@ -2177,6 +2363,8 @@
         state.lastResult = data.result;
         if (data.pass) { state.pass = data.pass; }
         renderFull(data.result, data.pass);
+        renderCommunity(data.community_reports);
+        renderReportHelper(data);
         renderPassChip(state.pass || data.pass, false);
         notice('');
         scrollToResult();
@@ -2188,6 +2376,8 @@
         }
         if (data.pass) { state.pass = data.pass; }
         renderPreview(data.preview);
+        renderCommunity(data.community_reports);
+        renderReportHelper(data);
         renderPassChip(state.pass, false);
         scrollToResult();
       }
@@ -2293,6 +2483,7 @@
   }
 
   function renderPaywallState(data) {
+    resetCommunity();
     const box = $('resultBox');
     box.className = 'result show warn';
     $('levelPill').className = 'level-pill neutral';
@@ -2363,6 +2554,169 @@
     $('reportMeta').innerHTML = meta.map(m => `<span>${esc(m)}</span>`).join('');
     clearPending();
   }
+
+  // ---------------------------------------------------------------- 커뮤니티 제보·신고 도우미
+  const AGENCY_SHORT = { police: '경찰청', kisa: 'KISA', fss: '금감원' };
+
+  function resetCommunity() {
+    $('communityBadge').hidden = true;
+    $('cbTitle').textContent = '';
+    $('cbList').innerHTML = '';
+    $('reportHelper').hidden = true;
+    $('rhDraft').textContent = '';
+    $('rhTargets').innerHTML = '';
+    $('rhTabs').innerHTML = '';
+    $('rhNotice').textContent = '';
+    state.suspects = [];
+    state.guide = null;
+    state.community = null;
+  }
+
+  function renderCommunity(community) {
+    const badge = $('communityBadge');
+    if (!community || !Array.isArray(community.matches) || !community.matches.length) {
+      badge.hidden = true;
+      return;
+    }
+    $('cbTitle').textContent = community.badge || '';
+    $('cbList').innerHTML = community.matches.map(m =>
+      '<li>' + esc(m.value_masked) + ' · 제보 ' + (m.report_count || 0) + '건</li>'
+    ).join('');
+    badge.hidden = false;
+  }
+
+  function currentDraft() {
+    const guide = state.guide;
+    if (!guide) return null;
+    const drafts = guide.drafts || [];
+    return drafts.find(d => d.id === state.guideTab) || drafts[0] || null;
+  }
+
+  function paintDraft() {
+    const draft = currentDraft();
+    if (!draft) return;
+    $('rhDraft').textContent = draft.body;
+    const link = $('rhLink');
+    link.href = draft.url || 'https://ecrm.police.go.kr';
+    const label = link.querySelector('span');
+    if (label) label.textContent = (AGENCY_SHORT[draft.id] || '기관') + ' 사이트 열기';
+    document.querySelectorAll('.rh-tab').forEach(tab => {
+      tab.classList.toggle('on', tab.dataset.agency === draft.id);
+    });
+  }
+
+  function renderTargets() {
+    const suspects = state.suspects || [];
+    const el = $('rhTargets');
+    if (!suspects.length) {
+      el.innerHTML = '<b>제보 대상</b> 추출된 번호·링크가 없어 직접 확인이 필요합니다.';
+      return;
+    }
+    el.innerHTML = '<b>제보 대상</b> ' + suspects.map(s => {
+      const label = esc(s.masked || s.value || '');
+      const count = s.report_count ? ' <em>(' + s.report_count + '건 제보됨)</em>' : '';
+      return label + count;
+    }).join(' · ');
+  }
+
+  function renderReportHelper(data) {
+    const guide = data && data.report_guide;
+    const suspects = (data && data.suspects) || [];
+    const card = $('reportHelper');
+    if (!guide || !Array.isArray(guide.drafts) || !guide.drafts.length) {
+      card.hidden = true;
+      return;
+    }
+    state.guide = guide;
+    state.suspects = suspects;
+    state.community = data.community_reports || null;
+    if (guide.drafts.every(d => d.id !== state.guideTab)) state.guideTab = guide.drafts[0].id;
+    $('rhTabs').innerHTML = guide.drafts.map(d =>
+      '<button type="button" class="rh-tab" role="tab" data-agency="' + esc(d.id) + '">' +
+      esc(AGENCY_SHORT[d.id] || d.agency) + '</button>'
+    ).join('');
+    $('rhTabs').querySelectorAll('.rh-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        state.guideTab = tab.dataset.agency;
+        paintDraft();
+      });
+    });
+    paintDraft();
+    renderTargets();
+
+    const btn = $('reportScamBtn');
+    btn.disabled = suspects.length === 0;
+    btn.textContent = suspects.length ? '제보하기' : '제보할 대상 없음';
+    $('rhNotice').textContent = (guide.notice || []).join(' ');
+    card.hidden = false;
+  }
+
+  async function copyText(text) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch (e) {}
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-1000px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, ta.value.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  $('rhCopyBtn').addEventListener('click', async () => {
+    const draft = currentDraft();
+    if (!draft) return;
+    const ok = await copyText(draft.body);
+    toast(ok ? '신고 내용을 복사했어요.' : '복사에 실패했어요. 본문을 길게 눌러 직접 복사해 주세요.');
+  });
+
+  $('reportScamBtn').addEventListener('click', async () => {
+    if (!state.suspects.length) return;
+    const btn = $('reportScamBtn');
+    const original = btn.textContent;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>제보 중…';
+    try {
+      const r = await fetch('/api/report-scam', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: state.mode,
+          targets: state.suspects.map(s => ({ type: s.type, value: s.value || s.masked }))
+        })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!data.ok) {
+        toast(esc(data.error || '제보를 접수하지 못했어요.'));
+        btn.disabled = false;
+        btn.textContent = original;
+        return;
+      }
+      if (Array.isArray(data.suspects) && data.suspects.length) {
+        state.suspects = data.suspects;
+        renderTargets();
+      }
+      if (data.community_reports) renderCommunity(data.community_reports);
+      toast(data.message || '제보가 접수되었어요.');
+      btn.innerHTML = icon('check') + '<span>제보 완료</span>';
+      btn.disabled = true;
+    } catch (e) {
+      toast('네트워크 오류로 제보하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      btn.disabled = false;
+      btn.textContent = original;
+    }
+  });
 
   // ---------------------------------------------------------------- 결제 (페이앱)
   document.querySelectorAll('button[data-plan]').forEach(btn => {
