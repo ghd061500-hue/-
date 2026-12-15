@@ -399,7 +399,13 @@ def store_pending(result: dict, mode: str, text: str = "") -> str:
             oldest = sorted(_PENDING.items(), key=lambda kv: kv[1]["ts"])[:100]
             for key, _ in oldest:
                 _PENDING.pop(key, None)
-        _PENDING[scan_id] = {"result": result, "mode": mode, "text": text or "", "ts": now}
+        _PENDING[scan_id] = {
+            "result": result,
+            "mode": mode,
+            # 아주 긴 붙여넣기도 메모리에 그대로 두지 않는다(신고서 초안용 추출에만 쓰인다).
+            "text": str(text or "")[:20000],
+            "ts": now,
+        }
     return scan_id
 
 

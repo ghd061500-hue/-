@@ -345,7 +345,8 @@ def extract_suspects(text, result=None, limit: int = 6) -> list:
     """
     chunks = []
     if isinstance(text, str) and text.strip():
-        chunks.append(text)
+        # 붙여넣은 글이 아주 길어도 추출 시간이 늘어나지 않게 앞부분만 본다.
+        chunks.append(text[:20000])
     chunks.extend(_result_strings(result))
 
     found = {}
