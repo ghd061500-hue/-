@@ -67,7 +67,7 @@
   }
 
   @media (min-width: 1024px) {
-    :root { --app-w: 1080px; }
+    :root { --app-w: 920px; }
   }
 
   *, *::before, *::after { box-sizing: border-box; }
@@ -182,21 +182,12 @@
     gap: 14px;
   }
 
-  /* 모바일: 두 열 랩퍼를 풀어서 기존 세로 흐름을 그대로 유지한다 */
-  .columns { display: contents; }
+  /* 1단 와이드 레이아웃: 판독기 전체를 가로로 넓게 보여주고, 결제는 판독 후 모달로 안내한다 */
+  .columns { display: flex; flex-direction: column; gap: 16px; }
   .col-main, .col-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 
   @media (min-width: 1024px) {
     .app-main { gap: 18px; padding-top: 22px; }
-    .columns {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 368px;
-      gap: 20px;
-      align-items: start;
-    }
-    .col-side { position: sticky; top: 84px; }
-    .col-side .plans { grid-template-columns: 1fr; }
-    .col-side .pricing-desc { font-size: 12px; }
   }
 
   /* ---------------------------------------------------------- 히어로 */
@@ -361,7 +352,7 @@
   /* ---------------------------------------------------- 판독 모드 칩(5종) */
   .mode-chips {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 8px;
     margin-bottom: 14px;
   }
@@ -371,7 +362,7 @@
     background: #fff;
     color: var(--ink-2);
     font: inherit; font-size: 15px; font-weight: 700;
-    padding: 12px 12px;
+    padding: 13px 10px;
     border-radius: 14px;
     cursor: pointer;
     white-space: nowrap;
@@ -388,7 +379,7 @@
   }
   .mode-chip.active svg { opacity: 1; color: #8DF2E4; }
   .mode-chip:active { transform: scale(.97); }
-  @media (max-width: 520px) {
+  @media (max-width: 720px) {
     .mode-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
     .mode-chip { font-size: 14.5px; padding: 12px 10px; }
     .mode-chip:last-child { grid-column: 1 / -1; }
@@ -1605,7 +1596,7 @@
   </section>
   </div>
 
-  <aside class="col-side">
+  <aside class="col-side" id="pricingSide" hidden>
   <section class="panel" id="pricingCard" aria-labelledby="pricingTitle">
     <div class="pricing-head">
       <svg aria-hidden="true"><use href="#i-card"/></svg>
@@ -2315,9 +2306,8 @@
     teaser.classList.add('show');
     $('paywallBlock').hidden = true;
     $('fullArea').hidden = true;
-    $('pricingCard').style.display = '';
     notice('무료 맛보기 1회를 사용하셨습니다. 이용권을 선택하면 정밀 리포트가 열립니다.', '');
-    $('pricingCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    openPayModal('single');
   }
 
   function renderFull(result, pass) {
@@ -2380,7 +2370,7 @@
 
   $('passChip').addEventListener('click', () => {
     if (state.pass && state.pass.active) { toast('이용권이 적용되어 있어요.'); return; }
-    $('pricingCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    openPayModal('single');
   });
 
   function selectedPlanKey() {
