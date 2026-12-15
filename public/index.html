@@ -78,6 +78,8 @@
     font-size: 15px;
     line-height: 1.55;
     letter-spacing: -.012em;
+    word-break: keep-all;
+    overflow-wrap: break-word;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
@@ -586,27 +588,44 @@
   }
   .paywall-preview {
     position: absolute; inset: 0;
-    padding: 20px 18px;
-    filter: blur(5px) saturate(.85);
-    opacity: .45;
+    padding: 18px 16px;
     user-select: none;
     pointer-events: none;
   }
-  .skel { height: 9px; border-radius: 5px; background: #A9B8CA; margin-bottom: 10px; }
-  .skel.w90 { width: 90%; } .skel.w70 { width: 70%; }
-  .skel.w80 { width: 80%; } .skel.w55 { width: 55%; }
-  .skel.w40 { width: 40%; }
-  .skel.gap { margin-bottom: 20px; }
+  .pv-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 15px; }
+  .pv-tag {
+    font-size: 10px; font-weight: 800; letter-spacing: .02em;
+    color: #0A7A70; background: #D8F3ED;
+    border-radius: 999px; padding: 4px 9px;
+  }
+  .pv-time { width: 56px; height: 8px; border-radius: 4px; background: #CBD8E6; }
+  .pv-row { display: flex; gap: 9px; margin-bottom: 14px; }
+  .pv-mark { width: 18px; height: 18px; border-radius: 6px; flex: 0 0 auto; margin-top: 1px; }
+  .pv-mark.high { background: #F2C6C2; }
+  .pv-mark.medium { background: #F6DBB2; }
+  .pv-lines { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+  .pv-lines i { display: block; height: 7px; border-radius: 4px; background: #C7D5E5; }
+  .pv-lines i:first-child { height: 9px; background: #AEBFD3; }
+  .pv-block {
+    margin-top: 2px;
+    padding: 11px;
+    border-radius: 10px;
+    border: 1px solid #DDE6F0;
+    background: #fff;
+    display: flex; flex-direction: column; gap: 7px;
+  }
+  .pv-block i { display: block; height: 7px; border-radius: 4px; background: #D2DEEC; }
+
   .paywall-veil {
     position: relative;
     min-height: 320px;
     display: flex; flex-direction: column;
     align-items: center; justify-content: center;
     text-align: center;
-    padding: 26px 18px 20px;
-    background: linear-gradient(180deg, rgba(255, 255, 255, .58) 0%, rgba(248, 250, 252, .90) 40%, rgba(248, 250, 252, .975) 100%);
-    -webkit-backdrop-filter: blur(11px) saturate(140%);
-    backdrop-filter: blur(11px) saturate(140%);
+    padding: 24px 18px 20px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .40) 0%, rgba(249, 251, 254, .86) 40%, rgba(249, 251, 254, .975) 100%);
+    -webkit-backdrop-filter: blur(9px) saturate(135%);
+    backdrop-filter: blur(9px) saturate(135%);
   }
   .lock-orb {
     position: relative;
@@ -1150,12 +1169,12 @@
   }
   .pay-msg {
     margin: 10px 0 0;
-    min-height: 16px;
     font-size: 12px;
     font-weight: 600;
     color: var(--danger);
     line-height: 1.5;
   }
+  .pay-msg:empty { display: none; }
   .pay-msg.ok { color: var(--safe); }
   .sheet-actions { display: grid; gap: 8px; margin-top: 10px; }
 
@@ -1391,15 +1410,20 @@
 
     <div class="paywall" id="paywallBlock" hidden>
       <div class="paywall-preview" aria-hidden="true">
-        <div class="skel w90"></div>
-        <div class="skel w70"></div>
-        <div class="skel w90"></div>
-        <div class="skel w55 gap"></div>
-        <div class="skel w80"></div>
-        <div class="skel w90"></div>
-        <div class="skel w70"></div>
-        <div class="skel w90"></div>
-        <div class="skel w40"></div>
+        <div class="pv-top"><span class="pv-tag">정밀 리포트</span><span class="pv-time"></span></div>
+        <div class="pv-row">
+          <span class="pv-mark high"></span>
+          <div class="pv-lines"><i style="width:38%"></i><i style="width:88%"></i></div>
+        </div>
+        <div class="pv-row">
+          <span class="pv-mark medium"></span>
+          <div class="pv-lines"><i style="width:54%"></i><i style="width:74%"></i></div>
+        </div>
+        <div class="pv-row">
+          <span class="pv-mark high"></span>
+          <div class="pv-lines"><i style="width:44%"></i><i style="width:92%"></i></div>
+        </div>
+        <div class="pv-block"><i style="width:30%"></i><i style="width:96%"></i><i style="width:64%"></i></div>
       </div>
       <div class="paywall-veil">
         <div class="lock-orb"><svg aria-hidden="true"><use href="#i-lock"/></svg></div>
