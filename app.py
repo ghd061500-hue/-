@@ -21,6 +21,7 @@ import base64
 import binascii
 import hashlib
 import hmac
+import html as html_lib
 import json
 import os
 import re
@@ -69,6 +70,12 @@ REPORT_SESSION_TTL = 60 * 60 * 24 * 365
 # 서버가 다시 1,000원을 주지 않는다.
 WELCOME_COOKIE = "sc_used_welcome"
 WELCOME_TTL = 60 * 60 * 24 * 365  # 특가 소진 기록 보존 1년
+
+# 유료 정밀 리포트 1회 저장·공유: 리포트당 PDF 저장 1회, 1회용 공유 링크 발급 1회, 링크 열람 1회.
+REPORT_HEADER = "X-Report-Token"
+REPORT_TTL = 60 * 60 * 24 * 7  # 리포트 소유 토큰 유효기간(7일)
+REPORT_MAX_VIEWS = 1  # 공유 링크 열람 횟수
+REPORT_LINK_PREFIX = "/r/"
 
 WELCOME_PRICE = 1000  # 첫 구매 특가(페이앱 최소 결제 금액)
 SINGLE_PRICE = 1900  # 첫 구매 이후 1회 정밀 리포트 정가
@@ -522,6 +529,18 @@ CREATE TABLE IF NOT EXISTS payapp_orders (
     updated_at   TEXT,
     used_at      TEXT,
     welcome      INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS saved_reports (
+    id            TEXT PRIMARY KEY,
+    report_json   TEXT NOT NULL,
+    mode          TEXT NOT NULL DEFAULT 'smishing',
+    lang          TEXT NOT NULL DEFAULT 'ko',
+    created_at    TEXT NOT NULL,
+    view_count    INTEGER NOT NULL DEFAULT 0,
+    max_views     INTEGER NOT NULL DEFAULT 1,
+    share_created TEXT,
+    pdf_used      INTEGER NOT NULL DEFAULT 0,
+    pdf_used_at   TEXT
 )
 """
 _DB_LOCK = threading.Lock()
@@ -642,6 +661,144 @@ _ORDER_COLUMNS = {
     "plan", "amount", "phone", "status", "pay_state", "mul_no", "pay_type", "pay_date",
     "pass_token", "pass_payload", "used_at", "welcome",
 }
+
+
+# ---------------------------------------------------------------- 유료 리포트 1회 저장·공유
+# 유료 정밀 리포트가 만들어질 때 AI 분석 결과 JSON(위험도·요약·근거·항목별 분석·권장조치·신고도우미)만
+# saved_reports에 남긴다. 업로드한 원본 사진·PDF와 입력 원문은 저장하지 않는다.
+# - PDF 저장: 리포트당 1회(pdf_used 0→1)
+# - 공유 링크: 리포트당 1회 발급(share_created NULL→시각)
+# - 공유 링크(/r/<id>) 열람: 1회(view_count 0→1) 후 만료
+
+def _report_owner_token(report_id: str) -> str:
+    now = int(time.time())
+    return sign_token({"v": 1, "typ": "report", "rid": str(report_id), "iat": now, "exp": now + REPORT_TTL})
+
+
+def request_report_token():
+    token = request.headers.get(REPORT_HEADER)
+    if not token:
+        data = request.get_json(silent=True) or {}
+        if isinstance(data, dict):
+            token = data.get("reportToken") or data.get("report_token") or ""
+    return token or ""
+
+
+def verified_report_id():
+    """리포트 소유 토큰(HMAC 서명)을 확인하고 report_id를 돌려준다. 없거나 위조면 None."""
+    payload = verify_token(request_report_token())
+    if not payload or payload.get("typ") != "report":
+        return None
+    rid = str(payload.get("rid") or "").strip()
+    return rid or None
+
+
+def create_saved_report(result: dict, mode: str, lang: str = "ko", report_guide=None) -> dict:
+    """유료 정밀 리포트를 saved_reports에 저장하고 소유 토큰을 발급한다."""
+    report_id = secrets.token_urlsafe(16)
+    stored = {"result": result}
+    if isinstance(report_guide, dict) and report_guide.get("drafts"):
+        stored["report_guide"] = report_guide
+    now = _now_iso()
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            conn.execute(
+                "INSERT INTO saved_reports (id, report_json, mode, lang, created_at, view_count, max_views, share_created, pdf_used)"
+                " VALUES (?, ?, ?, ?, ?, 0, ?, NULL, 0)",
+                (
+                    report_id,
+                    json.dumps(stored, ensure_ascii=False),
+                    normalize_mode(mode) or "smishing",
+                    normalize_lang(lang),
+                    now,
+                    REPORT_MAX_VIEWS,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    return {
+        "reportId": report_id,
+        "reportToken": _report_owner_token(report_id),
+        "report": {
+            "id": report_id,
+            "maxViews": REPORT_MAX_VIEWS,
+            "pdfUsed": False,
+            "shareUsed": False,
+            "shareUrl": None,
+        },
+    }
+
+
+def get_saved_report(report_id):
+    if not report_id:
+        return None
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute("SELECT * FROM saved_reports WHERE id = ?", (str(report_id),)).fetchone()
+        finally:
+            conn.close()
+    return dict(row) if row else None
+
+
+def issue_report_share(report_id) -> bool:
+    """공유 링크 발급 1회 기록. 이미 발급했으면 False."""
+    now = _now_iso()
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            cur = conn.execute(
+                "UPDATE saved_reports SET share_created = ? WHERE id = ? AND share_created IS NULL",
+                (now, str(report_id)),
+            )
+            updated = cur.rowcount
+            conn.commit()
+        finally:
+            conn.close()
+    return updated == 1
+
+
+def mark_report_pdf(report_id) -> bool:
+    """PDF 저장 1회 사용 기록. 이미 사용했으면 False."""
+    now = _now_iso()
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            cur = conn.execute(
+                "UPDATE saved_reports SET pdf_used = 1, pdf_used_at = ? WHERE id = ? AND pdf_used = 0",
+                (now, str(report_id)),
+            )
+            updated = cur.rowcount
+            conn.commit()
+        finally:
+            conn.close()
+    return updated == 1
+
+
+def consume_report_view(report_id):
+    """공유 링크 열람 1회 소모. (status, row) — status: ok | expired | missing"""
+    with _DB_LOCK:
+        conn = _connect()
+        try:
+            row = conn.execute("SELECT * FROM saved_reports WHERE id = ?", (str(report_id),)).fetchone()
+            if not row:
+                return "missing", None
+            row = dict(row)
+            if int(row.get("view_count") or 0) >= int(row.get("max_views") or 0):
+                return "expired", None
+            cur = conn.execute(
+                "UPDATE saved_reports SET view_count = view_count + 1 WHERE id = ? AND view_count < max_views",
+                (str(report_id),),
+            )
+            updated = cur.rowcount
+            conn.commit()
+            if updated != 1:
+                return "expired", None
+            return "ok", row
+        finally:
+            conn.close()
 
 
 # ---------------------------------------------------------------- AI 분석
@@ -1559,6 +1716,332 @@ def get_pass():
     return json_response({"ok": True, "pass": pass_status(payload)})
 
 
+# ---------------------------------------------------------------- 1회용 공유 링크·PDF 저장 API
+@app.post("/api/report/share")
+def report_share():
+    """유료 정밀 리포트 1회용 공유 링크 발급(리포트당 1회). 무료 맛보기에는 토큰이 없어 차단된다."""
+    rid = verified_report_id()
+    if not rid:
+        return json_response(
+            {"ok": False, "code": "report_token_required", "error": "유료 정밀 리포트에서만 공유 링크를 만들 수 있습니다."},
+            403,
+        )
+    row = get_saved_report(rid)
+    if not row:
+        return json_response(
+            {"ok": False, "code": "report_not_found", "error": "저장된 리포트를 찾을 수 없습니다."}, 404
+        )
+    if row.get("share_created") or not issue_report_share(rid):
+        return json_response(
+            {
+                "ok": False,
+                "code": "share_already_used",
+                "error": "1회용 공유 링크는 이미 발급했어요. 리포트당 1회만 공유할 수 있습니다.",
+            },
+            409,
+        )
+    url = public_base_url().rstrip("/") + REPORT_LINK_PREFIX + quote(rid, safe="")
+    return json_response(
+        {
+            "ok": True,
+            "reportId": rid,
+            "url": url,
+            "maxViews": int(row.get("max_views") or REPORT_MAX_VIEWS),
+            "expiresAfterViews": 1,
+        }
+    )
+
+
+@app.post("/api/report/mark-pdf")
+def report_mark_pdf():
+    """PDF 저장 1회 사용 기록(리포트당 1회). 이미 사용했으면 409."""
+    rid = verified_report_id()
+    if not rid:
+        return json_response(
+            {"ok": False, "code": "report_token_required", "error": "유료 정밀 리포트에서만 PDF로 저장할 수 있습니다."},
+            403,
+        )
+    row = get_saved_report(rid)
+    if not row:
+        return json_response(
+            {"ok": False, "code": "report_not_found", "error": "저장된 리포트를 찾을 수 없습니다."}, 404
+        )
+    if int(row.get("pdf_used") or 0) or not mark_report_pdf(rid):
+        return json_response(
+            {
+                "ok": False,
+                "code": "pdf_already_used",
+                "error": "PDF 저장은 이미 1회 사용했어요. 리포트당 1회만 저장할 수 있습니다.",
+            },
+            409,
+        )
+    return json_response({"ok": True, "reportId": rid, "pdfUsed": True, "maxPdfSaves": 1})
+
+
+_SHARE_TEXT = {
+    "ko": {
+        "title": "세이프체크 정밀 리포트 (1회 열람용)",
+        "brand": "세이프체크 Safe Check",
+        "banner": "이 링크는 1회 열람 전용이며 열람 후 만료됩니다.",
+        "riskLabel": "위험도",
+        "levels": {"danger": "위험", "warn": "주의", "safe": "안전"},
+        "reasons": "핵심 근거",
+        "action": "지금 해야 할 일",
+        "items": "항목별 정밀 분석",
+        "steps": "다음 단계",
+        "helper": "공식 기관 신고 도우미",
+        "sev": {"high": "높음", "medium": "중간", "low": "낮음"},
+        "sevLabel": "위험도 {level}",
+        "meta": "판독 유형: {mode} · 저장 시각: {time}",
+        "modes": {"smishing": "스미싱", "trade": "중고·부업", "realestate": "부동산·전월세", "contract": "계약서", "official": "공문서·고지서"},
+        "disclaimer": "※ 본 분석 결과는 AI를 활용한 참고용 분석이며, 변호사법 등에 따른 법률 자문이나 공인 감정이 아닙니다. 최종 법적·재무적 결정 전 전문가의 확인을 권장합니다.",
+        "expiredTitle": "만료된 리포트입니다",
+        "expiredBody": "1회 열람이 완료되어 만료된 리포트입니다. 1회용 공유 링크는 다시 열 수 없습니다.",
+        "notFoundTitle": "리포트를 찾을 수 없습니다",
+        "notFoundBody": "잘못된 주소이거나 존재하지 않는 리포트입니다. 주소를 다시 확인해 주세요.",
+        "home": "세이프체크 홈으로",
+        "footer": "세이프체크 · AI 참고용 판독 결과",
+        "noReasons": "표시할 근거가 없습니다.",
+        "noSteps": "표시할 다음 단계가 없습니다.",
+    },
+    "en": {
+        "title": "SafeCheck full report (single view)",
+        "brand": "SafeCheck",
+        "banner": "This link is for one view only and expires after it is opened.",
+        "riskLabel": "Risk score",
+        "levels": {"danger": "High risk", "warn": "Caution", "safe": "Low risk"},
+        "reasons": "Key evidence",
+        "action": "Do this now",
+        "items": "Item-by-item analysis",
+        "steps": "Next steps",
+        "helper": "Official reporting helper",
+        "sev": {"high": "High", "medium": "Medium", "low": "Low"},
+        "sevLabel": "Severity {level}",
+        "meta": "Check type: {mode} · Saved: {time}",
+        "modes": {"smishing": "Smishing", "trade": "Marketplace / side job", "realestate": "Real estate / lease", "contract": "Contract", "official": "Official notice"},
+        "disclaimer": "This result is an AI-assisted reference check, not legal advice, an appraisal or a forensic opinion. Please confirm with a qualified professional before any final legal or financial decision.",
+        "expiredTitle": "This report has expired",
+        "expiredBody": "The single view is complete and this report has expired. A one-time share link cannot be opened again.",
+        "notFoundTitle": "Report not found",
+        "notFoundBody": "This address is incorrect or the report does not exist. Please check the link again.",
+        "home": "Go to SafeCheck home",
+        "footer": "SafeCheck · AI-assisted reference result",
+        "noReasons": "No evidence to show.",
+        "noSteps": "No next steps to show.",
+    },
+    "ja": {
+        "title": "セーフチェック詳細レポート（1回閲覧用）",
+        "brand": "セーフチェック Safe Check",
+        "banner": "このリンクは1回閲覧専用で、閲覧後に期限切れになります。",
+        "riskLabel": "危険度",
+        "levels": {"danger": "危険", "warn": "注意", "safe": "安全"},
+        "reasons": "主な根拠",
+        "action": "今すぐすること",
+        "items": "項目別の詳細分析",
+        "steps": "次のステップ",
+        "helper": "公的機関への通報サポート",
+        "sev": {"high": "高", "medium": "中", "low": "低"},
+        "sevLabel": "危険度 {level}",
+        "meta": "判定タイプ: {mode} · 保存日時: {time}",
+        "modes": {"smishing": "スミッシング", "trade": "フリマ・副業", "realestate": "不動産・賃貸", "contract": "契約書", "official": "公的書類"},
+        "disclaimer": "※ この判定結果はAIによる参考情報であり、弁護士法などに基づく法律相談や公的な鑑定ではありません。最終的な法的・金銭的な判断の前に専門家の確認をおすすめします。",
+        "expiredTitle": "期限切れのレポートです",
+        "expiredBody": "1回の閲覧が完了したため、このレポートは期限切れになりました。1回限りの共有リンクは再度開けません。",
+        "notFoundTitle": "レポートが見つかりません",
+        "notFoundBody": "アドレスが正しくないか、存在しないレポートです。リンクをもう一度ご確認ください。",
+        "home": "セーフチェック ホームへ",
+        "footer": "セーフチェック · AI参考判定結果",
+        "noReasons": "表示する根拠がありません。",
+        "noSteps": "表示する次のステップがありません。",
+    },
+}
+
+_SHARE_CSS = """
+*{box-sizing:border-box}
+body{margin:0;background:#F2F6FB;color:#142033;font-family:'Pretendard','Apple SD Gothic Neo','Noto Sans KR','Hiragino Sans',system-ui,-apple-system,sans-serif;line-height:1.62;-webkit-text-size-adjust:100%}
+.page{max-width:760px;margin:0 auto;padding:20px 16px 48px}
+.brandbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.brand{font-weight:800;font-size:16px;letter-spacing:-.02em}
+.once{font-size:11.5px;font-weight:700;color:#8A4B00;background:#FFF3DC;border:1px solid #F5D9A6;border-radius:999px;padding:5px 11px}
+.card{background:#fff;border:1px solid #E3EAF3;border-radius:18px;padding:20px 18px;box-shadow:0 10px 30px -24px rgba(15,32,60,.35)}
+.verdict{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;font-weight:800;font-size:12.5px;border-radius:999px;padding:5px 12px;color:#fff}
+.pill.danger{background:#DE4339}.pill.warn{background:#C0760A}.pill.safe{background:#0E9D6E}
+.score{font-size:28px;font-weight:800;letter-spacing:-.04em}
+.score small{font-size:11.5px;font-weight:600;color:#5A6B82;margin-left:4px}
+.summary{font-size:16px;font-weight:700;margin:12px 0 0;white-space:pre-line}
+.meta{margin-top:8px;font-size:11.5px;color:#6B7C93}
+.sec{margin-top:20px;padding-top:16px;border-top:1px solid #E6ECF4}
+.sec h3{margin:0 0 10px;font-size:14.5px;font-weight:800}
+.sec h4{margin:12px 0 0;font-size:12.5px;font-weight:800;color:#394A61}
+.reasons{margin:0;padding-left:18px;font-size:13.5px}
+.reasons li{margin-bottom:5px}
+.action{border-radius:12px;background:#F0FBF7;border:1px solid #BCE9E1;padding:12px 13px;font-size:14px;font-weight:700;color:#0A5540;white-space:pre-line}
+.item{border:1px solid #E6ECF4;border-radius:12px;padding:12px 13px;margin-bottom:8px;background:#FAFCFF}
+.item-top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.item h4{margin:0;font-size:13.8px;font-weight:800}
+.sev{font-size:11px;font-weight:800;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.sev.high{background:#FDE8E6;color:#B32A21}.sev.medium{background:#FFF3DC;color:#8A4B00}.sev.low{background:#E4F6EF;color:#0A6B4C}
+.item p{margin:6px 0 0;font-size:13px;color:#394A61;white-space:pre-line}
+.fix{margin-top:6px;font-size:12.8px;color:#0A6B4C;font-weight:600;white-space:pre-line}
+ol.steps{margin:0;padding-left:20px;font-size:13.5px}
+ol.steps li{margin-bottom:5px}
+pre.draft{white-space:pre-wrap;word-break:break-word;background:#F7F9FC;border:1px solid #E3EAF3;border-radius:12px;padding:12px;font-size:12.5px;font-family:inherit;margin:8px 0 0}
+.disclaimer{margin-top:18px;font-size:11.5px;color:#6B7C93;line-height:1.6}
+.foot{margin-top:16px;font-size:11px;color:#8A99AD;text-align:center}
+.home{display:inline-block;margin-top:18px;font-size:13px;font-weight:800;color:#0B7A5A;text-decoration:none}
+.empty{font-size:13.5px;color:#394A61}
+@media print{body{background:#fff}.page{max-width:none;padding:0}.once,.home,.foot{display:none}.card{box-shadow:none;border:none;padding:0}}
+"""
+
+
+def _share_html(lang: str, title: str, inner: str) -> str:
+    lang = normalize_lang(lang)
+    return (
+        "<!doctype html><html lang=\"" + lang + "\"><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+        "<meta name=\"robots\" content=\"noindex,nofollow,noarchive\">"
+        "<title>" + html_lib.escape(title) + "</title>"
+        "<style>" + _SHARE_CSS + "</style></head><body>"
+        "<main class=\"page\">" + inner + "</main></body></html>"
+    )
+
+
+def _share_notice_page(lang: str, title: str, body: str) -> str:
+    t = _SHARE_TEXT[normalize_lang(lang)]
+    inner = (
+        "<div class=\"brandbar\"><span class=\"brand\">" + html_lib.escape(t["brand"]) + "</span></div>"
+        "<section class=\"card\">"
+        "<h1 style=\"margin:0 0 8px;font-size:19px;font-weight:800;letter-spacing:-.02em\">" + html_lib.escape(title) + "</h1>"
+        "<p style=\"margin:0;font-size:13.8px;color:#394A61\">" + html_lib.escape(body) + "</p>"
+        "<a class=\"home\" href=\"/?lang=" + html_lib.escape(normalize_lang(lang)) + "\">" + html_lib.escape(t["home"]) + "</a>"
+        "<p class=\"foot\">" + html_lib.escape(t["footer"]) + "</p>"
+        "</section>"
+    )
+    return _share_html(lang, title, inner)
+
+
+def _render_saved_report_html(row: dict) -> str:
+    """저장된 리포트 JSON을 읽기 전용 HTML로 그린다(모든 값은 이스케이프)."""
+    lang = normalize_lang(row.get("lang"))
+    t = _SHARE_TEXT[lang]
+    try:
+        payload = json.loads(row.get("report_json") or "{}")
+    except (TypeError, ValueError):
+        payload = {}
+    if isinstance(payload, dict) and isinstance(payload.get("result"), dict):
+        result = payload["result"]
+        guide = payload.get("report_guide") if isinstance(payload.get("report_guide"), dict) else {}
+    elif isinstance(payload, dict):
+        result, guide = payload, {}
+    else:
+        result, guide = {}, {}
+
+    esc = lambda v: html_lib.escape(str(v if v is not None else ""), quote=True)
+    level = result.get("level") if result.get("level") in ("danger", "warn", "safe") else "warn"
+    try:
+        score = max(0, min(100, int(result.get("score") or 0)))
+    except (TypeError, ValueError):
+        score = 0
+
+    created = str(row.get("created_at") or "")
+    try:
+        created = datetime.fromisoformat(created).astimezone(KST).strftime("%Y-%m-%d %H:%M")
+    except (ValueError, TypeError):
+        pass
+    mode_key = normalize_mode(row.get("mode")) or "smishing"
+    mode_label = t["modes"].get(mode_key, mode_key)
+
+    parts = []
+    parts.append("<div class=\"brandbar\"><span class=\"brand\">" + esc(t["brand"]) + "</span>"
+                 "<span class=\"once\">" + esc(t["banner"]) + "</span></div>")
+    parts.append("<section class=\"card\">")
+    parts.append(
+        "<div class=\"verdict\"><span class=\"pill " + level + "\">" + esc(t["levels"][level]) + "</span>"
+        "<span class=\"score\">" + str(score) + "<small>" + esc(t["riskLabel"]) + "</small></span></div>"
+    )
+    parts.append("<p class=\"summary\">" + esc(result.get("summary") or "") + "</p>")
+    parts.append("<p class=\"meta\">" + esc(t["meta"].replace("{mode}", mode_label).replace("{time}", created)) + "</p>")
+
+    reasons = result.get("reasons") if isinstance(result.get("reasons"), list) else []
+    parts.append("<div class=\"sec\"><h3>" + esc(t["reasons"]) + "</h3>")
+    if reasons:
+        parts.append("<ul class=\"reasons\">" + "".join("<li>" + esc(r) + "</li>" for r in reasons) + "</ul>")
+    else:
+        parts.append("<p class=\"empty\">" + esc(t["noReasons"]) + "</p>")
+    parts.append("</div>")
+
+    parts.append("<div class=\"sec\"><h3>" + esc(t["action"]) + "</h3>")
+    parts.append("<div class=\"action\">" + esc(result.get("action") or "") + "</div></div>")
+
+    details = result.get("details") if isinstance(result.get("details"), dict) else {}
+    items = details.get("items") if isinstance(details.get("items"), list) else []
+    parts.append("<div class=\"sec\"><h3>" + esc(t["items"]) + "</h3>")
+    for it in items:
+        if not isinstance(it, dict):
+            continue
+        sev = it.get("severity") if it.get("severity") in ("high", "medium", "low") else "medium"
+        parts.append(
+            "<div class=\"item\"><div class=\"item-top\"><h4>" + esc(it.get("title") or "") + "</h4>"
+            "<span class=\"sev " + sev + "\">" + esc(t["sevLabel"].replace("{level}", t["sev"][sev])) + "</span></div>"
+            "<p>" + esc(it.get("detail") or "") + "</p>"
+            + ("<p class=\"fix\">" + esc(it.get("fix")) + "</p>" if it.get("fix") else "")
+            + "</div>"
+        )
+    parts.append("</div>")
+
+    steps = details.get("next_steps") if isinstance(details.get("next_steps"), list) else []
+    parts.append("<div class=\"sec\"><h3>" + esc(t["steps"]) + "</h3>")
+    if steps:
+        parts.append("<ol class=\"steps\">" + "".join("<li>" + esc(s) + "</li>" for s in steps) + "</ol>")
+    else:
+        parts.append("<p class=\"empty\">" + esc(t["noSteps"]) + "</p>")
+    parts.append("</div>")
+
+    drafts = guide.get("drafts") if isinstance(guide.get("drafts"), list) else []
+    if drafts:
+        parts.append("<div class=\"sec\"><h3>" + esc(t["helper"]) + "</h3>")
+        for d in drafts:
+            if not isinstance(d, dict):
+                continue
+            label = d.get("short") or d.get("agency") or ""
+            parts.append("<h4>" + esc(label) + "</h4>")
+            parts.append("<pre class=\"draft\">" + esc(d.get("body") or "") + "</pre>")
+        parts.append("</div>")
+
+    parts.append("<p class=\"disclaimer\">" + esc(t["disclaimer"]) + "</p>")
+    parts.append("<a class=\"home\" href=\"/?lang=" + esc(lang) + "\">" + esc(t["home"]) + "</a>")
+    parts.append("<p class=\"foot\">" + esc(t["footer"]) + "</p>")
+    parts.append("</section>")
+    return _share_html(lang, t["title"], "".join(parts))
+
+
+@app.get("/r/<report_id>")
+def shared_report(report_id):
+    """1회용 공유 링크. 첫 열람에서만 리포트를 보여 주고, 이후에는 만료 안내를 낸다."""
+    row = get_saved_report(report_id)
+    if not row or not row.get("share_created"):
+        resp = make_response(_share_notice_page("ko", _SHARE_TEXT["ko"]["notFoundTitle"], _SHARE_TEXT["ko"]["notFoundBody"]), 404)
+    else:
+        status, consumed = consume_report_view(report_id)
+        lang = normalize_lang(row.get("lang"))
+        if status == "ok":
+            resp = make_response(_render_saved_report_html(row), 200)
+        elif status == "expired":
+            resp = make_response(
+                _share_notice_page(lang, _SHARE_TEXT[lang]["expiredTitle"], _SHARE_TEXT[lang]["expiredBody"]), 410
+            )
+        else:
+            resp = make_response(
+                _share_notice_page(lang, _SHARE_TEXT[lang]["notFoundTitle"], _SHARE_TEXT[lang]["notFoundBody"]), 404
+            )
+    resp.headers["Content-Type"] = "text/html; charset=utf-8"
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
+    resp.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    resp.headers["Referrer-Policy"] = "no-referrer"
+    return resp
+
+
 @app.post("/api/analyze")
 def analyze():
     """사진(base64)·PDF 파일·텍스트를 판독. 무료 1회는 요약만, 패스 보유 시 정밀 리포트 전체.
@@ -1606,7 +2089,7 @@ def analyze():
                 extras = community_context(
                     pending["result"], pending["mode"], pending.get("text", ""), lang=pending_lang
                 )
-                return _grant_full(payload, pending["result"], extras)
+                return _grant_full(payload, pending["result"], extras, mode=pending["mode"], lang=pending_lang)
             preview = build_preview(pending["result"])
             preview["scanId"] = scan_id
             teaser = community_context(
@@ -1666,7 +2149,7 @@ def analyze():
         return json_response({"ok": False, "error": message}, status)
 
     if payload:
-        return _grant_full(payload, result, community_context(result, mode, text, lang=lang))
+        return _grant_full(payload, result, community_context(result, mode, text, lang=lang), mode=mode, lang=lang)
 
     # 첫 무료 맛보기
     new_scan_id = store_pending(result, mode, text, lang=lang)
@@ -1757,9 +2240,24 @@ def _pricing() -> dict:
     return plans
 
 
-def _grant_full(payload: dict, result: dict, extras=None):
-    """정밀 리포트 지급. 1회권이면 크레딧 1개 차감 후 갱신 토큰 재발급."""
+def _issue_report_access(result: dict, extras, mode, lang) -> dict:
+    """유료 리포트 저장 + 소유 토큰 발급. DB 장애가 있어도 결제된 리포트 열람은 막지 않는다."""
+    try:
+        guide = (extras or {}).get("report_guide") if isinstance(extras, dict) else None
+        return create_saved_report(result, mode, lang=lang, report_guide=guide)
+    except Exception:  # noqa: BLE001 - 저장 실패가 본 리포트 지급을 막으면 안 된다
+        app.logger.exception("saved report creation failed")
+        return {}
+
+
+def _grant_full(payload: dict, result: dict, extras=None, mode=None, lang="ko"):
+    """정밀 리포트 지급. 1회권이면 크레딧 1개 차감 후 갱신 토큰 재발급.
+
+    유료 정밀 리포트에는 1회 PDF 저장·1회용 공유 링크용 reportId/reportToken을 함께 발급한다.
+    무료 맛보기 응답에는 이 값이 들어가지 않는다.
+    """
     extras = dict(extras or {})
+    report_access = _issue_report_access(result, extras, mode, lang)
     info = pass_status(payload)
     if normalize_plan(payload.get("plan")) == "single":
         remaining = int(payload.get("credits") or 0) - 1
@@ -1776,6 +2274,7 @@ def _grant_full(payload: dict, result: dict, extras=None):
                 "pass": pass_status(updated),
             }
             body.update(extras)
+            body.update(report_access)
             return json_response(
                 body,
                 pass_token=token,
@@ -1783,6 +2282,7 @@ def _grant_full(payload: dict, result: dict, extras=None):
             )
     body = {"ok": True, "access": "full", "result": result, "pass": info}
     body.update(extras)
+    body.update(report_access)
     return json_response(
         body,
         pass_token=sign_token(payload),

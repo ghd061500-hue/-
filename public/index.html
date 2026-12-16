@@ -928,6 +928,35 @@
     background: var(--sub); border-radius: 999px; padding: 4px 9px;
   }
 
+  /* ---------------------------------------------------------- 1회 PDF 저장·공유 링크 */
+  .report-actions {
+    margin: 0 0 16px;
+    padding: 13px 14px;
+    border: 1px solid #BCE9E1;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #F7FDFB 0%, #F1FBF8 100%);
+  }
+  .ra-head { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
+  .ra-head strong { font-size: 13px; font-weight: 800; letter-spacing: -.02em; }
+  .ra-head span { font-size: 11.4px; color: var(--muted); line-height: 1.5; word-break: keep-all; }
+  .ra-btns { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  @media (min-width: 560px) { .ra-btns { grid-template-columns: 1fr 1fr; } }
+  .ra-btns .btn { width: 100%; padding: 11px 12px; font-size: 12.8px; border-radius: 12px; }
+  .ra-btns .btn:disabled { opacity: .62; cursor: default; }
+  .ra-note {
+    margin: 9px 0 0;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #fff;
+    border: 1px dashed var(--line-2);
+    font-size: 11.4px;
+    line-height: 1.55;
+    color: var(--ink-2);
+    word-break: break-all;
+    user-select: all;
+    -webkit-user-select: all;
+  }
+
   .disclaimer {
     margin: 14px 0 0;
     padding-top: 11px;
@@ -1498,6 +1527,34 @@
     }
     .doc-beam { display: none; }
   }
+
+  /* ---------------------------------------------------------- PDF 저장(인쇄) 전용 */
+  @media print {
+    @page { margin: 12mm; }
+    html, body { background: #fff !important; }
+    .topbar, .hero, #checkerPanel, .site-footer, #pricingSide, .scan-layer, .sheet-bg, #toast,
+    #globalNotice, .report-actions, #paywallBlock, .report-helper .rh-tabs, .report-helper .rh-actions,
+    .report-helper .rh-report, .report-helper .rh-notice { display: none !important; }
+    .app-main { max-width: none !important; padding: 0 !important; gap: 0 !important; }
+    .columns { display: block !important; }
+    .col-main { display: block !important; }
+    #resultBox {
+      display: block !important; margin: 0 !important; padding: 0 !important;
+      box-shadow: none !important; border: none !important; animation: none !important;
+    }
+    #resultBox * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .report { animation: none !important; }
+    .report .sec, .item, .disclaimer { break-inside: avoid; }
+    .report-helper {
+      display: block !important; margin-top: 16px !important; padding: 0 !important;
+      box-shadow: none !important; border: none !important;
+    }
+    .report-helper .rh-head { padding: 0 !important; }
+    .rh-draft {
+      border: 1px solid #d9e2ee !important; background: #fff !important;
+      max-height: none !important; overflow: visible !important;
+    }
+  }
 </style>
 </head>
 <body>
@@ -1638,7 +1695,7 @@
 
   <div class="columns">
   <div class="col-main">
-  <section class="panel" data-i18n-aria="panel.checkerAria" aria-label="판독기">
+  <section class="panel" id="checkerPanel" data-i18n-aria="panel.checkerAria" aria-label="판독기">
     <div class="mode-chips" role="tablist" data-i18n-aria="mode.tabsAria" aria-label="판독 종류">
       <button type="button" class="mode-chip active" role="tab" aria-selected="true" data-mode="smishing">
         <svg aria-hidden="true"><use href="#i-sms"/></svg><span data-i18n="mode.smishing">스미싱</span>
@@ -1756,6 +1813,17 @@
     </div>
 
     <div class="report" id="fullArea" hidden>
+      <div class="report-actions" id="reportActions" hidden>
+        <div class="ra-head">
+          <strong data-i18n="share.title">PDF 저장 · 1회용 공유 링크</strong>
+          <span data-i18n="share.desc">유료 정밀 리포트 전용 · 이 리포트는 PDF 저장 1회, 공유 링크 1회만 만들 수 있어요(링크는 1회 열람 후 만료).</span>
+        </div>
+        <div class="ra-btns">
+          <button type="button" class="btn btn-ghost" id="pdfSaveBtn"><span id="pdfSaveLabel" data-i18n="share.pdfBtn">📄 PDF 저장 (1회 가능)</span></button>
+          <button type="button" class="btn btn-ghost" id="shareLinkBtn"><span id="shareLinkLabel" data-i18n="share.shareBtn">🔗 1회용 공유 링크 복사</span></button>
+        </div>
+        <p class="ra-note" id="reportActionNote" hidden></p>
+      </div>
       <div class="sec">
         <div class="sec-head">
           <svg aria-hidden="true"><use href="#i-shield-alert"/></svg>
@@ -2168,6 +2236,20 @@
       'toast.reportFail': '제보를 접수하지 못했어요.',
       'toast.reportNet': '네트워크 오류로 제보하지 못했어요. 잠시 뒤 다시 시도해 주세요.',
       'toast.passActive': '이용권이 적용되어 있어요.',
+      'share.title': 'PDF 저장 · 1회용 공유 링크',
+      'share.desc': '유료 정밀 리포트 전용 · 이 리포트는 PDF 저장 1회, 공유 링크 1회만 만들 수 있어요(링크는 1회 열람 후 만료).',
+      'share.pdfBtn': '📄 PDF 저장 (1회 가능)',
+      'share.pdfDone': '✓ PDF 저장 완료 (1회 제한)',
+      'share.shareBtn': '🔗 1회용 공유 링크 복사',
+      'share.shareDone': '✓ 공유 링크 발급 완료',
+      'share.copied': '복사됨! (1회 열람 후 만료)',
+      'share.copyFail': '링크를 복사하지 못했어요. 아래 링크를 길게 눌러 직접 복사해 주세요.',
+      'share.pdfToast': 'PDF 저장 1회를 사용했어요. 인쇄 창에서 "PDF로 저장"을 선택하세요.',
+      'share.pdfUsed': 'PDF 저장은 이미 1회 사용했어요 (리포트당 1회 제한).',
+      'share.shareUsed': '공유 링크는 이미 발급했어요 (리포트당 1회 제한).',
+      'share.linkNote': '1회용 공유 링크: {url} — 1회 열람 전용이며 열람 후 만료됩니다.',
+      'share.fail': '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+      'share.net': '네트워크 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
       'footer.k1': '상호명:', 'footer.v1': '네이키드진컴퍼니',
       'footer.k2': '사업자등록번호:', 'footer.v2': '155-23-01782',
       'footer.k3': '대표자:', 'footer.v3': '홍여진',
@@ -2373,6 +2455,20 @@
       'toast.reportFail': 'The report could not be submitted.',
       'toast.reportNet': 'A network error stopped the submission. Please try again shortly.',
       'toast.passActive': 'Your pass is active.',
+      'share.title': 'Save as PDF · one-time share link',
+      'share.desc': 'Paid full reports only · each report allows one PDF save and one share link (the link expires after a single view).',
+      'share.pdfBtn': '📄 Save as PDF (1 use)',
+      'share.pdfDone': '✓ PDF saved (1-time limit)',
+      'share.shareBtn': '🔗 Copy one-time share link',
+      'share.shareDone': '✓ Share link issued',
+      'share.copied': 'Copied! (expires after one view)',
+      'share.copyFail': 'Could not copy the link. Press and hold the link below to copy it.',
+      'share.pdfToast': 'PDF save used. Choose "Save as PDF" in the print dialog.',
+      'share.pdfUsed': 'The PDF save has already been used (one per report).',
+      'share.shareUsed': 'The share link has already been issued (one per report).',
+      'share.linkNote': 'One-time share link: {url} — one view only; it expires after being opened.',
+      'share.fail': 'The request could not be completed. Please try again shortly.',
+      'share.net': 'A network error occurred. Please try again shortly.',
       'footer.k1': 'Company:', 'footer.v1': 'NakedJean Company',
       'footer.k2': 'Business Registration No.:', 'footer.v2': '155-23-01782',
       'footer.k3': 'CEO:', 'footer.v3': 'Yeojin Hong',
@@ -2578,6 +2674,20 @@
       'toast.reportFail': '報告を受け付けられませんでした。',
       'toast.reportNet': '通信エラーで報告できませんでした。しばらくしてからお試しください。',
       'toast.passActive': '利用券が適用されています。',
+      'share.title': 'PDF保存・1回限りの共有リンク',
+      'share.desc': '有料の詳細レポート専用 · このレポートはPDF保存1回、共有リンク1回のみ作成できます（リンクは1回閲覧後に期限切れ）。',
+      'share.pdfBtn': '📄 PDF保存（1回まで）',
+      'share.pdfDone': '✓ PDF保存済み（1回限り）',
+      'share.shareBtn': '🔗 1回限りの共有リンクをコピー',
+      'share.shareDone': '✓ 共有リンク発行済み',
+      'share.copied': 'コピーしました！（1回閲覧後に期限切れ）',
+      'share.copyFail': 'リンクをコピーできませんでした。下のリンクを長押ししてコピーしてください。',
+      'share.pdfToast': 'PDF保存の1回を使用しました。印刷画面で「PDFとして保存」を選んでください。',
+      'share.pdfUsed': 'PDF保存はすでに1回使用済みです（レポートごとに1回限り）。',
+      'share.shareUsed': '共有リンクはすでに発行済みです（レポートごとに1回限り）。',
+      'share.linkNote': '1回限りの共有リンク: {url} — 1回閲覧専用で、閲覧後に期限切れになります。',
+      'share.fail': 'リクエストを処理できませんでした。しばらくしてから再試行してください。',
+      'share.net': '通信エラーが発生しました。しばらくしてから再試行してください。',
       'footer.k1': '事業者名:', 'footer.v1': 'NakedJean Company（ネイキッドジンカンパニー）',
       'footer.k2': '事業者登録番号:', 'footer.v2': '155-23-01782',
       'footer.k3': '代表者:', 'footer.v3': 'ホン・ヨジン（Yeojin Hong）',
@@ -2643,6 +2753,7 @@
     config: null,
     lastResult: null,
     lastPreview: null,
+    lastReport: null,
     suspects: [],
     guide: null,
     guideTab: 'police',
@@ -3197,6 +3308,13 @@
       if (data.access === 'full' && data.result) {
         state.lastResult = data.result;
         state.lastPreview = null;
+        state.lastReport = data.reportToken ? {
+          id: data.reportId || '',
+          token: data.reportToken,
+          pdfUsed: !!(data.report && data.report.pdfUsed),
+          shareUsed: !!(data.report && data.report.shareUsed),
+          shareUrl: (data.report && data.report.shareUrl) || ''
+        } : null;
         if (data.pass) { state.pass = data.pass; }
         renderFull(data.result, data.pass);
         renderCommunity(data.community_reports);
@@ -3213,6 +3331,7 @@
         if (data.pass) { state.pass = data.pass; }
         state.lastPreview = data.preview;
         state.lastResult = null;
+        state.lastReport = null;
         renderPreview(data.preview);
         renderCommunity(data.community_reports);
         renderReportHelper(data);
@@ -3321,6 +3440,7 @@
 
   function renderPaywallState(data) {
     resetCommunity();
+    state.lastReport = null;
     const box = $('resultBox');
     box.className = 'result show warn';
     $('levelPill').className = 'level-pill neutral';
@@ -3390,8 +3510,101 @@
     if (pass && pass.active && pass.plan === 'pass30') meta.push(t('pass.days').replace('{n}', pass.daysLeft));
     if (pass && pass.plan === 'single') meta.push(pass.credits > 0 ? t('pass.credits').replace('{n}', pass.credits) : t('pass.used'));
     $('reportMeta').innerHTML = meta.map(m => '<span>' + esc(m) + '</span>').join('');
+    renderReportActions();
     clearPending();
   }
+
+  // ---------------------------------------------------------------- 1회 PDF 저장·공유 링크
+  function renderReportActions() {
+    const box = $('reportActions');
+    const rep = state.lastReport;
+    if (!rep || !rep.token) {
+      box.hidden = true;
+      return;
+    }
+    box.hidden = false;
+    const pdfBtn = $('pdfSaveBtn');
+    const shareBtn = $('shareLinkBtn');
+    pdfBtn.disabled = !!rep.pdfUsed;
+    $('pdfSaveLabel').textContent = rep.pdfUsed ? t('share.pdfDone') : t('share.pdfBtn');
+    shareBtn.disabled = !!rep.shareUsed;
+    $('shareLinkLabel').textContent = rep.shareUsed ? t('share.shareDone') : t('share.shareBtn');
+    const note = $('reportActionNote');
+    if (rep.shareUsed && rep.shareUrl) {
+      note.hidden = false;
+      note.textContent = t('share.linkNote').replace('{url}', rep.shareUrl);
+    } else {
+      note.hidden = true;
+      note.textContent = '';
+    }
+  }
+
+  $('pdfSaveBtn').addEventListener('click', async () => {
+    const rep = state.lastReport;
+    if (!rep || !rep.token || rep.pdfUsed) return;
+    const btn = $('pdfSaveBtn');
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/report/mark-pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reportToken: rep.token, lang: state.lang })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (data.ok) {
+        rep.pdfUsed = true;
+        renderReportActions();
+        toast(t('share.pdfToast'), 5200);
+        setTimeout(() => window.print(), 160);
+        return;
+      }
+      if (r.status === 409 || data.code === 'pdf_already_used') {
+        rep.pdfUsed = true;
+        renderReportActions();
+        toast(t('share.pdfUsed'));
+        return;
+      }
+      btn.disabled = false;
+      toast(t('share.fail'));
+    } catch (e) {
+      btn.disabled = false;
+      toast(t('share.net'));
+    }
+  });
+
+  $('shareLinkBtn').addEventListener('click', async () => {
+    const rep = state.lastReport;
+    if (!rep || !rep.token || rep.shareUsed) return;
+    const btn = $('shareLinkBtn');
+    btn.disabled = true;
+    try {
+      const r = await fetch('/api/report/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reportToken: rep.token, lang: state.lang })
+      });
+      const data = await r.json().catch(() => ({}));
+      if (data.ok && data.url) {
+        rep.shareUsed = true;
+        rep.shareUrl = data.url;
+        renderReportActions();
+        const ok = await copyText(data.url);
+        toast(ok ? t('share.copied') : t('share.copyFail'), 5200);
+        return;
+      }
+      if (r.status === 409 || data.code === 'share_already_used') {
+        rep.shareUsed = true;
+        renderReportActions();
+        toast(t('share.shareUsed'));
+        return;
+      }
+      btn.disabled = false;
+      toast(t('share.fail'));
+    } catch (e) {
+      btn.disabled = false;
+      toast(t('share.net'));
+    }
+  });
 
   // ---------------------------------------------------------------- 커뮤니티 제보·신고 도우미
   function agencyLabel(draft) {
