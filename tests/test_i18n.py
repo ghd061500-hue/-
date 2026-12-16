@@ -128,9 +128,9 @@ class LocalizedMessageTests(SafeCheckHelpers, LanguageHelpers, unittest.TestCase
         self._trial_used()
         en = self.analyze_lang("en").get_json()
         self.assertEqual(en["code"], "payment_required")
-        self.assertIn("free preview", en["error"])
+        self.assertIn("summary preview", en["error"])
         ja = self.analyze_lang("ja").get_json()
-        self.assertIn("無料プレビュー", ja["error"])
+        self.assertIn("要約プレビュー", ja["error"])
 
     def test_empty_input_message_is_localized(self):
         r = self.client.post("/api/analyze", json={"lang": "ja", "mode": "contract"})
@@ -236,7 +236,7 @@ class GlobalCheckoutTests(SafeCheckHelpers, unittest.TestCase):
         self.assertEqual(data["code"], "coming_soon")
         self.assertEqual(
             data["message"],
-            "Global card & Apple Pay checkout is opening soon — free preview is available now",
+            "Global card & Apple Pay checkout is opening soon — see the risk score and two-line summary now",
         )
         self.assertTrue(data["freePreview"])
 

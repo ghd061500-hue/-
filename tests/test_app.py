@@ -708,6 +708,13 @@ class PricingPolicyTests(SafeCheckHelpers, unittest.TestCase):
         for token in ["3,900", "4,900", "3900", "4900"]:
             self.assertNotIn(token, html)
 
+    def test_page_does_not_emphasize_free_wording(self):
+        html = self.client.get("/").get_data(as_text=True)
+        for token in ["무료", "無料", "free preview", "Free preview", "first check is free", "First check free"]:
+            self.assertNotIn(token, html)
+        for token in ["10초 AI 판독", "위험도와 요약 2줄을 먼저", "10-second AI check", "10秒AI判定"]:
+            self.assertIn(token, html)
+
 
 class ModeTests(SafeCheckHelpers, unittest.TestCase):
     """5가지 판독 모드: 스미싱 / 중고·부업 / 부동산·전월세 / 계약서 / 공문서·고지서."""

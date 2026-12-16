@@ -138,7 +138,7 @@ GLOBAL_PRICING = {
 }
 
 GLOBAL_CHECKOUT_ENV = {"single": "GLOBAL_CHECKOUT_SINGLE_URL", "pass30": "GLOBAL_CHECKOUT_PASS_URL"}
-GLOBAL_COMING_SOON = "Global card & Apple Pay checkout is opening soon — free preview is available now"
+GLOBAL_COMING_SOON = "Global card & Apple Pay checkout is opening soon — see the risk score and two-line summary now"
 
 
 def global_pricing(lang, first_eligible: bool = True):
@@ -983,7 +983,7 @@ MESSAGES = {
     "ko": {
         "empty_input": "사진이나 PDF 파일을 올리거나 내용을 입력해 주세요.",
         "scan_expired": "이전 판독 결과가 만료되었습니다. 사진이나 PDF를 다시 올려 주세요.",
-        "payment_required": "무료 맛보기를 이미 사용하셨어요. 정밀 리포트를 열려면 이용권이 필요합니다.",
+        "payment_required": "요약 미리보기를 이미 사용하셨어요. 정밀 리포트를 열려면 이용권이 필요합니다.",
         "file_too_large": "파일이 너무 큽니다. 사진은 10MB, PDF는 15MB 이하로 올려 주세요.",
         "openai_missing": "OPENAI_API_KEY 환경변수가 설정되지 않았습니다.",
         "ai_connect": "AI 서버 연결 실패: {detail}",
@@ -999,7 +999,7 @@ MESSAGES = {
     "en": {
         "empty_input": "Upload a photo or PDF, or paste the text you want checked.",
         "scan_expired": "That earlier check has expired. Please upload the photo or PDF again.",
-        "payment_required": "Your free preview has already been used. Choose a pass to open the full report.",
+        "payment_required": "Your summary preview has already been used. Choose a pass to open the full report.",
         "file_too_large": "That file is too large. Please upload a photo under 10 MB or a PDF under 15 MB.",
         "openai_missing": "The AI service key is not configured.",
         "ai_connect": "Could not reach the AI service: {detail}",
@@ -1015,7 +1015,7 @@ MESSAGES = {
     "ja": {
         "empty_input": "写真またはPDFをアップロードするか、判定したい文章を貼り付けてください。",
         "scan_expired": "以前の判定結果は期限切れです。写真またはPDFをもう一度アップロードしてください。",
-        "payment_required": "無料プレビューはすでに使用済みです。詳細レポートを見るには利用券が必要です。",
+        "payment_required": "要約プレビューはすでに使用済みです。詳細レポートを見るには利用券が必要です。",
         "file_too_large": "ファイルが大きすぎます。写真は10MB、PDFは15MB以下にしてください。",
         "openai_missing": "AIサービスのキーが設定されていません。",
         "ai_connect": "AIサービスに接続できませんでした：{detail}",
