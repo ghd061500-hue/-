@@ -2594,5 +2594,150 @@ def payapp_status():
     return json_response(body, pass_token=token, pass_max_age=max_age, set_welcome=True)
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# AI 5인 토론방(council) — 미니앱 전용 내부 엔드포인트
+# ─────────────────────────────────────────────────────────────────────────────
+# 'AI 5인 토론방' 미니앱의 백엔드는 vault의 OPENAI_API_KEY를 받지 못하므로,
+# 키를 이미 가진 이 서비스에 '한 사람의 AI 발언 한 턴'만 만들어 주는 라우트를 둔다.
+# 세이프체크의 판독·결제·리포트·패스와는 아무 상태도 공유하지 않는다:
+# DB·쿠키·주문·패스 토큰을 읽지도 쓰지도 않고, 판독용 함수(run_analysis 등)도 타지 않는다.
+# 호출 보호: Render 환경변수 AI_COUNCIL_TOKEN + X-Council-Token 헤더(hmac 비교).
+# 토큰이 설정돼 있지 않으면 언제나 503으로 닫혀 있다(열린 채로 두지 않는다).
+
+COUNCIL_MODEL = "gpt-4o-mini"
+COUNCIL_MAX_TOKENS = 320
+COUNCIL_MAX_MESSAGES = 40
+COUNCIL_MAX_CHARS = 4000
+COUNCIL_TIMEOUT = 6.0
+COUNCIL_MIN_TOKENS = 60
+COUNCIL_TOKEN_LIMIT = 600
+
+
+def _council_expected_token() -> str:
+    return (os.environ.get("AI_COUNCIL_TOKEN") or "").strip()
+
+
+@app.post("/api/internal/council-turn")
+def council_turn():
+    """미니앱 'AI 5인 토론방'이 AI 1명의 발언을 받아 가는 내부 API.
+
+    본문: {system, messages, max_tokens?, temperature?} / 응답: {ok, text, model, elapsed, usage}
+    """
+    expected = _council_expected_token()
+    if not expected:
+        return jsonify(ok=False, code="council_disabled", error="AI_COUNCIL_TOKEN 환경변수가 설정되지 않았습니다."), 503
+    given = (request.headers.get("X-Council-Token") or "").strip()
+    if not given or not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        return jsonify(ok=False, code="council_forbidden", error="토큰이 올바르지 않습니다."), 403
+    if not openai_key():
+        return jsonify(ok=False, code="ai_missing", error="AI 서비스 키가 설정되지 않았습니다."), 503
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, code="council_bad_request", error="JSON 본문이 필요합니다."), 400
+
+    system = str(data.get("system") or "").strip()[:COUNCIL_MAX_CHARS]
+    raw_messages = data.get("messages")
+    if not isinstance(raw_messages, list) or not raw_messages:
+        return jsonify(ok=False, code="council_bad_request", error="messages 배열이 필요합니다."), 400
+    messages = []
+    for item in raw_messages[:COUNCIL_MAX_MESSAGES]:
+        if not isinstance(item, dict):
+            continue
+        role = str(item.get("role") or "").strip()
+        content = str(item.get("content") or "").strip()
+        if role not in ("user", "assistant") or not content:
+            continue
+        messages.append({"role": role, "content": content[:COUNCIL_MAX_CHARS]})
+    if not messages:
+        return jsonify(ok=False, code="council_bad_request", error="쓸 수 있는 메시지가 없습니다."), 400
+    if system:
+        messages.insert(0, {"role": "system", "content": system})
+
+    try:
+        max_tokens = int(data.get("max_tokens") or COUNCIL_MAX_TOKENS)
+    except (TypeError, ValueError):
+        max_tokens = COUNCIL_MAX_TOKENS
+    max_tokens = max(COUNCIL_MIN_TOKENS, min(COUNCIL_TOKEN_LIMIT, max_tokens))
+    try:
+        temperature = float(data.get("temperature", 0.85))
+    except (TypeError, ValueError):
+        temperature = 0.85
+    temperature = max(0.0, min(1.3, temperature))
+
+    started = time.time()
+    try:
+        r = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={
+                "Authorization": f"Bearer {openai_key()}",
+                "Content-Type": "application/json",
+            },
+            json={
+                "model": COUNCIL_MODEL,
+                "messages": messages,
+                "max_tokens": max_tokens,
+                "temperature": temperature,
+            },
+            timeout=COUNCIL_TIMEOUT,
+        )
+    except requests.Timeout:
+        return jsonify(ok=False, code="council_timeout", error="AI 응답이 제한 시간을 넘겼습니다."), 504
+    except requests.RequestException as exc:
+        return jsonify(ok=False, code="ai_connect", error=f"AI 서버에 연결하지 못했습니다({exc.__class__.__name__})."), 502
+
+    if r.status_code != 200:
+        try:
+            err = r.json().get("error") or {}
+        except ValueError:
+            err = {}
+        code = str(err.get("code") or "")
+        etype = str(err.get("type") or "")
+        if code in ("credit_balance_exhausted", "insufficient_quota") or etype == "insufficient_quota":
+            return jsonify(ok=False, code="ai_quota", error="AI 사용 한도가 소진됐습니다."), 503
+        if r.status_code == 401:
+            return jsonify(ok=False, code="ai_auth", error="AI 인증에 실패했습니다."), 503
+        if r.status_code == 429:
+            return jsonify(ok=False, code="ai_rate", error="AI 호출이 잠시 몰렸습니다. 잠시 뒤 다시 시도하세요."), 429
+        if r.status_code >= 500:
+            return jsonify(ok=False, code="ai_down", error="AI 서버가 응답하지 않습니다."), 502
+        return jsonify(ok=False, code="ai_generic", error="AI 응답을 받지 못했습니다."), 502
+
+    try:
+        payload = r.json()
+        text = (payload["choices"][0]["message"]["content"] or "").strip()
+    except (ValueError, KeyError, TypeError, IndexError):
+        return jsonify(ok=False, code="ai_parse", error="AI 응답을 읽지 못했습니다."), 502
+    if not text:
+        return jsonify(ok=False, code="ai_empty", error="AI가 빈 답을 보냈습니다."), 502
+
+    usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
+    try:
+        prompt_tokens = int(usage.get("prompt_tokens") or 0)
+    except (TypeError, ValueError):
+        prompt_tokens = 0
+    try:
+        completion_tokens = int(usage.get("completion_tokens") or 0)
+    except (TypeError, ValueError):
+        completion_tokens = 0
+    return jsonify(
+        ok=True,
+        text=text,
+        model=COUNCIL_MODEL,
+        elapsed=round(time.time() - started, 2),
+        usage={"prompt": prompt_tokens, "completion": completion_tokens},
+    )
+
+
+@app.get("/api/internal/council-health")
+def council_health():
+    """미니앱 백엔드가 토큰·키 상태를 확인할 때만 쓰는 가벼운 점검(비밀값은 돌려주지 않는다)."""
+    expected = _council_expected_token()
+    given = (request.headers.get("X-Council-Token") or "").strip()
+    if not expected or not given or not hmac.compare_digest(given.encode("utf-8"), expected.encode("utf-8")):
+        return jsonify(ok=False, code="council_forbidden"), 403
+    return jsonify(ok=True, model=COUNCIL_MODEL, keyConfigured=bool(openai_key()))
+
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)), debug=bool(os.environ.get("FLASK_DEBUG")))
