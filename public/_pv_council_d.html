@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI 5인 토론방</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+  :root{
+    --bg:#f4f1ea; --grid:rgba(120,108,86,.10); --glow:rgba(79,109,255,.10);
+    --surface:#fffdf9; --surface2:#faf6ee; --ink:#191a1f; --muted:#6f6a61;
+    --line:#e4ddcf; --line2:#d2c8b4; --topbg:rgba(244,241,234,.86);
+    --me-bg:#22252e; --me-ink:#f8f5ed;
+    --pickle:#8b5cf6; --muse:#4f6dff; --chatgpt:#0f9d72; --claude:#c9791f;
+    --accent:#4f6dff;
+    --sh:0 1px 0 rgba(40,30,10,.02), 0 10px 26px -18px rgba(40,30,10,.55);
+    --sh2:0 14px 40px -20px rgba(20,16,8,.45);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b0d11; --grid:rgba(140,160,190,.07); --glow:rgba(79,109,255,.16);
+      --surface:#141821; --surface2:#11151c; --ink:#e9ecf2; --muted:#98a0ad;
+      --line:#232936; --line2:#2e3542; --topbg:rgba(11,13,17,.82);
+      --me-bg:#e9e4d7; --me-ink:#14161b;
+      --pickle:#b49bff; --muse:#7d95ff; --chatgpt:#3fe0a8; --claude:#f0b070;
+      --sh:0 1px 0 rgba(0,0,0,.4), 0 10px 26px -18px rgba(0,0,0,.9);
+      --sh2:0 14px 40px -20px rgba(0,0,0,.95);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; color:var(--ink); background:var(--bg);
+    font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    -webkit-font-smoothing:antialiased; overscroll-behavior:none;
+  }
+  body::before{
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background:
+      radial-gradient(120% 70% at 50% -12%, var(--glow), transparent 62%),
+      repeating-linear-gradient(0deg, transparent 0 31px, var(--grid) 31px 32px),
+      repeating-linear-gradient(90deg, transparent 0 31px, var(--grid) 31px 32px);
+    mask-image:linear-gradient(180deg, #000 0%, #000 40%, transparent 92%);
+    -webkit-mask-image:linear-gradient(180deg, #000 0%, #000 40%, transparent 92%);
+  }
+  .app{
+    position:relative; z-index:1; display:flex; flex-direction:column;
+    height:100vh; height:100dvh; max-width:760px; margin:0 auto;
+  }
+
+  /* ── 상단 ───────────────────────────────────────────── */
+  .top{
+    padding:calc(12px + env(safe-area-inset-top)) 16px 10px;
+    background:var(--topbg); backdrop-filter:blur(14px) saturate(1.2); -webkit-backdrop-filter:blur(14px) saturate(1.2);
+    border-bottom:1px solid var(--line);
+  }
+  .top-row{display:flex; align-items:flex-start; gap:10px}
+  .brand{flex:1; min-width:0}
+  .kicker{
+    font-family:'JetBrains Mono',ui-monospace,monospace; font-size:10px; letter-spacing:.22em;
+    color:var(--muted); text-transform:uppercase; display:flex; align-items:center; gap:6px;
+  }
+  .kicker .dot{width:5px; height:5px; border-radius:50%; background:var(--accent); box-shadow:0 0 0 3px var(--glow)}
+  h1.room-title{
+    margin:5px 0 0; font-size:18px; line-height:1.34; font-weight:800; letter-spacing:-.015em;
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+  }
+  .icon-btn{
+    flex:0 0 auto; width:38px; height:38px; border-radius:12px; border:1px solid var(--line2);
+    background:var(--surface); color:var(--ink); display:grid; place-items:center; box-shadow:var(--sh);
+  }
+  .icon-btn:active{transform:scale(.95)}
+  .members{display:flex; gap:6px; margin-top:10px; overflow-x:auto; scrollbar-width:none; padding-bottom:2px}
+  .members::-webkit-scrollbar{display:none}
+  .chip{
+    display:flex; align-items:center; gap:5px; padding:4px 9px 4px 4px; border-radius:999px;
+    border:1px solid var(--line); background:var(--surface); font-size:11.5px; font-weight:700;
+    color:var(--muted); white-space:nowrap; flex:0 0 auto; transition:color .2s, border-color .2s, box-shadow .2s;
+  }
+  .chip .mini{width:19px; height:19px; border-radius:7px; display:grid; place-items:center; color:#160f24}
+  .chip .mini svg{width:12px; height:12px}
+  .chip.on{color:var(--ink); border-color:currentColor}
+  .chip.on .mini{animation:breathe 1.1s ease-in-out infinite}
+  @keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+  .chip.me-chip{color:var(--ink)}
+  .warn[hidden]{display:none}
+  .warn{
+    margin-top:8px; font-size:11.5px; color:var(--muted); display:flex; gap:6px; align-items:center;
+  }
+
+  /* ── 대화 ───────────────────────────────────────────── */
+  .chat{
+    flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    padding:16px 14px 4px; display:flex; flex-direction:column; gap:14px;
+    scroll-padding-bottom:20px;
+  }
+  .msg{display:flex; gap:9px; align-items:flex-start; animation:rise .24s ease-out both}
+  .msg.me{flex-direction:row-reverse}
+  @keyframes rise{from{opacity:0; transform:translateY(7px)}to{opacity:1; transform:none}}
+  .av{
+    width:34px; height:34px; border-radius:11px; flex:0 0 auto; display:grid; place-items:center;
+    background:var(--surface2); color:var(--ink); border:1px solid var(--line); box-shadow:var(--sh);
+  }
+  .av svg{width:19px; height:19px; display:block}
+  .av.b-pickle{background:var(--pickle); color:#170f26; border-color:transparent}
+  .av.b-muse{background:var(--muse); color:#0b1030; border-color:transparent}
+  .av.b-chatgpt{background:var(--chatgpt); color:#04231a; border-color:transparent}
+  .av.b-claude{background:var(--claude); color:#26150a; border-color:transparent}
+  .av.b-me{background:var(--me-bg); color:var(--me-ink); border-color:transparent}
+  .body{min-width:0; max-width:calc(100% - 44px)}
+  .msg.me .body{max-width:82%}
+  .meta{display:flex; align-items:baseline; gap:6px; margin:0 0 4px 2px}
+  .msg.me .meta{justify-content:flex-end; margin:0 2px 4px 0}
+  .nm{font-size:12.5px; font-weight:800; letter-spacing:-.01em}
+  .tag{font-family:'JetBrains Mono',ui-monospace,monospace; font-size:9.5px; letter-spacing:.06em; color:var(--muted)}
+  .bubble{
+    background:var(--surface); border:1px solid var(--line); border-radius:4px 15px 15px 15px;
+    padding:10px 13px 11px; font-size:14.5px; line-height:1.66; white-space:pre-wrap;
+    overflow-wrap:anywhere; box-shadow:var(--sh); color:var(--ink);
+  }
+  .msg.me .bubble{
+    background:var(--me-bg); color:var(--me-ink); border-color:transparent;
+    border-radius:15px 4px 15px 15px;
+  }
+  .sp-pickle .nm{color:var(--pickle)}
+  .sp-muse .nm{color:var(--muse)}
+  .sp-chatgpt .nm{color:var(--chatgpt)}
+  .sp-claude .nm{color:var(--claude)}
+  .sp-pickle .bubble{box-shadow:inset 2px 0 0 var(--pickle), var(--sh)}
+  .sp-muse .bubble{box-shadow:inset 2px 0 0 var(--muse), var(--sh)}
+  .sp-chatgpt .bubble{box-shadow:inset 2px 0 0 var(--chatgpt), var(--sh)}
+  .sp-claude .bubble{box-shadow:inset 2px 0 0 var(--claude), var(--sh)}
+  .dots{display:flex; gap:4px; align-items:center; padding:12px 14px}
+  .dots i{width:6px; height:6px; border-radius:50%; background:currentColor; opacity:.45; animation:blink 1.05s infinite}
+  .dots i:nth-child(2){animation-delay:.16s}
+  .dots i:nth-child(3){animation-delay:.32s}
+  @keyframes blink{0%,100%{opacity:.25; transform:translateY(0)}45%{opacity:1; transform:translateY(-2px)}}
+  .typing .meta .nm{opacity:.9}
+  .typing.t-pickle .dots{color:var(--pickle)}
+  .typing.t-muse .dots{color:var(--muse)}
+  .typing.t-chatgpt .dots{color:var(--chatgpt)}
+  .typing.t-claude .dots{color:var(--claude)}
+
+  .round-div{
+    display:flex; align-items:center; gap:10px; margin:4px 2px;
+    font-family:'JetBrains Mono',ui-monospace,monospace; font-size:9.5px;
+    letter-spacing:.22em; color:var(--muted);
+  }
+  .round-div::before,.round-div::after{content:""; flex:1; height:1px; background:var(--line)}
+  .sys{
+    align-self:center; max-width:92%; text-align:center; font-size:11.5px; line-height:1.6;
+    color:var(--muted); background:var(--surface); border:1px solid var(--line);
+    border-radius:999px; padding:7px 14px; box-shadow:var(--sh);
+  }
+  .summary{
+    border:1px solid var(--line2); background:var(--surface2); border-radius:15px;
+    padding:13px 15px 14px; box-shadow:var(--sh2); position:relative; overflow:hidden;
+  }
+  .summary::after{
+    content:""; position:absolute; inset:0 0 auto 0; height:3px;
+    background:linear-gradient(90deg, var(--pickle), var(--muse), var(--chatgpt), var(--claude));
+  }
+  .sum-head{
+    display:flex; align-items:center; gap:7px; margin-bottom:8px;
+    font-family:'JetBrains Mono',ui-monospace,monospace; font-size:10px; letter-spacing:.18em; color:var(--muted);
+  }
+  .sum-body{white-space:pre-wrap; font-size:13.8px; line-height:1.72}
+  .err{border-color:var(--line2)}
+  .err .bubble{font-size:13px; color:var(--muted); display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .retry{
+    border:1px solid var(--line2); background:var(--surface); color:var(--ink);
+    border-radius:999px; padding:4px 10px; font:inherit; font-size:12px; font-weight:700;
+  }
+
+  /* ── 빈 방 안내 ─────────────────────────────────────── */
+  .hints{display:flex; flex-direction:column; gap:7px; margin:2px 2px 4px}
+  .lead{
+    font-family:'JetBrains Mono',ui-monospace,monospace; font-size:9.5px; letter-spacing:.2em;
+    color:var(--muted); margin:6px 2px 2px;
+  }
+  .hint{
+    text-align:left; border:1px dashed var(--line2); background:var(--surface);
+    color:var(--ink); border-radius:13px; padding:10px 12px; font:inherit; font-size:13.5px; line-height:1.45;
+  }
+  .hint:active{transform:scale(.99); background:var(--surface2)}
+
+  /* ── 하단 입력 ──────────────────────────────────────── */
+  .dock{
+    padding:8px 12px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(180deg, transparent, var(--bg) 26%);
+    border-top:1px solid var(--line);
+  }
+  .acts{display:flex; gap:7px; overflow-x:auto; scrollbar-width:none; padding:0 2px 8px}
+  .acts::-webkit-scrollbar{display:none}
+  .act{
+    flex:0 0 auto; border:1px solid var(--line2); background:var(--surface); color:var(--ink);
+    border-radius:999px; padding:7px 12px; font:inherit; font-size:12.5px; font-weight:700;
+    box-shadow:var(--sh); white-space:nowrap;
+  }
+  .act:active{transform:scale(.97)}
+  .act[disabled]{opacity:.45}
+  .act.primary{border-color:transparent; background:var(--me-bg); color:var(--me-ink)}
+  .composer{
+    display:flex; align-items:flex-end; gap:8px; background:var(--surface);
+    border:1px solid var(--line2); border-radius:20px; padding:6px 6px 6px 14px;
+    box-shadow:var(--sh); transition:border-color .15s, box-shadow .15s;
+  }
+  .composer:focus-within{border-color:var(--accent); box-shadow:0 0 0 3px var(--glow)}
+  textarea{
+    flex:1; border:0; outline:0; background:transparent; color:var(--ink); font:inherit;
+    font-size:14.5px; line-height:1.55; resize:none; max-height:132px; padding:8px 0;
+  }
+  textarea::placeholder{color:var(--muted)}
+  .send{
+    flex:0 0 auto; width:38px; height:38px; border-radius:50%; border:0;
+    background:var(--me-bg); color:var(--me-ink); display:grid; place-items:center;
+  }
+  .send:disabled{opacity:.35}
+  .send:active:not(:disabled){transform:scale(.94)}
+  .send svg{width:17px; height:17px}
+
+  .toast{
+    position:fixed; left:50%; bottom:calc(96px + env(safe-area-inset-bottom)); transform:translate(-50%, 12px);
+    background:var(--me-bg); color:var(--me-ink); font-size:12.5px; font-weight:600;
+    padding:9px 14px; border-radius:999px; box-shadow:var(--sh2); opacity:0; pointer-events:none;
+    transition:opacity .2s, transform .2s; z-index:40; max-width:86vw; text-align:center;
+  }
+  .toast.show{opacity:1; transform:translate(-50%, 0)}
+
+  /* ── 시트 ───────────────────────────────────────────── */
+  .sheet{position:fixed; inset:0; z-index:30; display:none; align-items:flex-end; justify-content:center}
+  .sheet.open{display:flex}
+  .sheet .veil{position:absolute; inset:0; background:rgba(8,10,14,.42); backdrop-filter:blur(2px)}
+  .sheet-inner{
+    position:relative; width:100%; max-width:760px; background:var(--surface);
+    border-radius:20px 20px 0 0; border-top:1px solid var(--line2);
+    padding:16px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow:var(--sh2);
+    animation:up .2s ease-out both; max-height:82vh; overflow:auto;
+  }
+  @keyframes up{from{transform:translateY(14px); opacity:.4}to{transform:none; opacity:1}}
+  .sheet-title{display:flex; align-items:center; justify-content:space-between; margin-bottom:12px}
+  .sheet-title h2{margin:0; font-size:15px; font-weight:800; letter-spacing:-.01em}
+  .room-item{
+    display:flex; align-items:center; gap:10px; width:100%; text-align:left;
+    border:1px solid var(--line); background:var(--surface2); color:var(--ink);
+    border-radius:13px; padding:11px 12px; font:inherit; margin-bottom:7px;
+  }
+  .room-item.cur{border-color:var(--accent); box-shadow:0 0 0 2px var(--glow)}
+  .room-item .rt{flex:1; min-width:0; font-size:14px; line-height:1.4; font-weight:600}
+  .room-item .rd{font-family:'JetBrains Mono',ui-monospace,monospace; font-size:9.5px; color:var(--muted); letter-spacing:.06em}
+  .new-form{display:flex; gap:7px; margin-top:12px}
+  .new-form input{
+    flex:1; min-width:0; border:1px solid var(--line2); background:var(--surface2); color:var(--ink);
+    border-radius:12px; padding:11px 12px; font:inherit; font-size:14px; outline:0;
+  }
+  .new-form input:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--glow)}
+  .new-form button{
+    flex:0 0 auto; border:0; border-radius:12px; background:var(--me-bg); color:var(--me-ink);
+    padding:0 15px; font:inherit; font-size:13.5px; font-weight:800;
+  }
+  .pick{
+    display:flex; align-items:center; gap:10px; width:100%; text-align:left; font:inherit;
+    border:1px solid var(--line); background:var(--surface2); color:var(--ink);
+    border-radius:13px; padding:10px 12px; margin-bottom:7px;
+  }
+  .pick .av{width:30px; height:30px; border-radius:10px}
+  .pick .pt{flex:1; font-size:14px; font-weight:700}
+  .pick .pd{font-family:'JetBrains Mono',ui-monospace,monospace; font-size:9.5px; color:var(--muted); letter-spacing:.06em}
+
+  @media (min-width:940px){
+    .app{max-width:860px}
+    .chat{padding:22px 22px 6px; gap:16px}
+    .bubble{font-size:15px}
+    h1.room-title{font-size:20px}
+    .sheet-inner{border-radius:20px; margin-bottom:24px; max-width:640px}
+  }
+</style>
+
+<style>
+:root{--bg:#0b0d11; --grid:rgba(140,160,190,.07); --glow:rgba(79,109,255,.16);
+  --surface:#141821; --surface2:#11151c; --ink:#e9ecf2; --muted:#98a0ad;
+  --line:#232936; --line2:#2e3542; --topbg:rgba(11,13,17,.82); --me-bg:#e9e4d7; --me-ink:#14161b;
+  --pickle:#b49bff; --muse:#7d95ff; --chatgpt:#3fe0a8; --claude:#f0b070;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="top-row">
+      <div class="brand">
+        <div class="kicker"><span class="dot"></span>COUNCIL · 5 VOICES</div>
+        <h1 class="room-title" id="roomTitle">AI 5인 토론방</h1>
+      </div>
+      <button class="icon-btn" id="roomPickBtn" aria-label="안건 바꾸기">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true">
+          <path d="M4 7h11M11 4l3 3-3 3M20 17H9M13 14l-3 3 3 3" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+    <div class="members" id="members"></div>
+    <div class="warn" id="warn" hidden>AI 연결을 준비하고 있어요. 잠시 뒤 다시 열어 보세요.</div>
+  </header>
+
+  <main class="chat" id="chat"></main>
+
+  <div class="dock">
+    <div class="acts">
+      <button class="act primary" data-act="round" id="roundBtn">1라운드 더</button>
+      <button class="act" data-act="mention" id="mentionBtn">@ 지목</button>
+      <button class="act" data-act="summary" id="summaryBtn">회의록 정리</button>
+    </div>
+    <form class="composer" id="composer" autocomplete="off">
+      <textarea id="input" rows="1" placeholder="안건에 대한 생각을 적어줘 — @뮤즈 처럼 지목도 돼" enterkeyhint="enter"></textarea>
+      <button class="send" id="sendBtn" type="submit" aria-label="보내기">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M4.5 12h14M13 6.5l5.5 5.5L13 17.5" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </form>
+  </div>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="veil" data-close="1"></div>
+  <div class="sheet-inner" id="sheetInner"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+
+<script>
+window.initialData = {rooms:[{id:'r1', title:"이번 주 안건 — 다음 한 수 정하기", created_at:1797490000}], current_room:'r1', ai_ready:true};
+(function(){
+  var TITLE = "이번 주 안건 — 다음 한 수 정하기", MSGS = [{"id": "m0", "role": "system", "content": "안건이 열렸어요. 여진 님이 첫 의견을 남기면 피클 → 뮤즈 → 챗GPT → 클로드 순서로 한 명씩 답합니다.", "round": 0, "created_at": 1797490000}, {"id": "m1", "role": "user", "content": "주당 200명 들어오는데 결제가 거의 없어. 다음 한 수 뭐가 좋을까?", "round": 1, "created_at": 1797490010}, {"id": "m2", "role": "ai", "speaker": "pickle", "content": "유입이 결제로 안 넘어가는 건 대개 결제 직전에 멈추기 때문이야. 지금 결과 화면에서 결제 버튼이 첫 화면에 보이는지부터 확인해야 해. 오늘 할 일은 그 버튼 위치를 위로 올리고 안내 문구를 한 줄 붙이는 거야.", "round": 1, "created_at": 1797490020}, {"id": "m3", "role": "ai", "speaker": "muse", "content": "피클 말대로 결제 직전이 문제인 건 맞아. 다만 밖에서 온 사람은 이게 뭘 해주는지 모르고 들어와. 릴스 한 편을 실제 사용 장면으로 찍어서 마지막 3초에 결과 화면을 그대로 보여줘. 저장을 유도하는 문구가 붙으면 같은 유입이 두 배로 늘어.", "round": 1, "created_at": 1797490040}, {"id": "m4", "role": "ai", "speaker": "chatgpt", "content": "뮤즈 숫자에 조건을 붙이면, 주 200명 중 3%가 결제하면 6건이고 건당 1,900원이면 주 1만 1,400원이야. 지금 규모에서는 광고비보다 30일 패스로 묶는 쪽이 객단가가 3.6배 높아. 이번 주에는 세 번 이상 쓴 사람에게만 패스 안내를 띄우는 조건부 노출이 낫겠어.", "round": 1, "created_at": 1797490060}, {"id": "m5", "role": "ai", "speaker": "claude", "content": "챗GPT 계산은 맞지만 3%가 결제한다는 전제가 검증되지 않았어. 실제 전환율이 0.5%라면 주 1건이고 그때는 패스 안내를 붙여도 매출이 안 움직여. 결론은 버튼을 고치기 전에 이번 주 유입의 실제 결제 건수를 먼저 세는 거야. 3건 미만이면 가격이 아니라 설명이 문제라는 뜻이지.", "round": 1, "created_at": 1797490080}, {"id": "m6", "role": "summary", "content": "① 합의된 것\n· 유입은 있으나 결제 직전 단계에서 멈춘다\n· 밖에서 온 사람은 제품 이해도가 낮다\n\n② 갈린 지점\n· 전환율 3% 가정의 타당성(챗GPT vs 클로드)\n\n③ 다음 행동\n· 피클: 결제 버튼 위치·문구 수정 (금요일까지)\n· 뮤즈: 사용 장면 릴스 1편 (일요일까지)\n\n④ 오늘 당장 할 한 가지\n· 이번 주 유입의 실제 결제 건수 확인", "round": 1, "created_at": 1797490100}], n = 0;
+  function j(o, st){ return Promise.resolve({ok:(st||200)<400, status:(st||200), json:function(){ return Promise.resolve(o); }}); }
+  window.fetch = function(url, opts){
+    var u = String(url);
+    if (u.indexOf('api/room/') >= 0) return j({ok:true, room:{id:'r1', title:TITLE}, messages: MSGS});
+    if (u.indexOf('api/user-message') >= 0){
+      var body = JSON.parse((opts&&opts.body)||'{}');
+      var m = {id:'u'+(++n), role:'user', content:body.content, round:1, created_at:Date.now()/1000};
+      MSGS.push(m); return j({ok:true, message:m, round:1});
+    }
+    if (u.indexOf('api/turn') >= 0){
+      var b = JSON.parse((opts&&opts.body)||'{}');
+      return new Promise(function(res){
+        setTimeout(function(){
+          var m = {id:'t'+(++n), role:'ai', speaker:b.speaker, content:'앞사람 말대로 방향은 맞아. 다만 오늘 실제로 할 수 있는 건 하나로 좁혀야 해.', round:1, created_at:Date.now()/1000};
+          MSGS.push(m); res({ok:true, status:200, json:function(){ return Promise.resolve({ok:true, message:m, elapsed:2.1}); }});
+        }, 1600);
+      });
+    }
+    if (u.indexOf('api/round') >= 0) return j({ok:true, round:2});
+    if (u.indexOf('api/summary') >= 0) return j({ok:true, message:{id:'s1', role:'summary', content:'① 합의된 것\n· 테스트', round:1, created_at:Date.now()/1000}});
+    if (u.indexOf('api/rooms') >= 0) return j({ok:true, room:{id:'r2', title:'새 안건'}});
+    return j({ok:false, error:'no stub'});
+  };
+})();
+</script>
+<script>
+(function(){
+  "use strict";
+
+  var ORDER = ["pickle","muse","chatgpt","claude"];
+  var SP = {
+    me:      {name:"나",   tag:"여진"},
+    pickle:  {name:"피클", tag:"WORK · 실행"},
+    muse:    {name:"뮤즈", tag:"META · 바이럴"},
+    chatgpt: {name:"챗GPT",tag:"STRUCTURE · 수익"},
+    claude:  {name:"클로드",tag:"LOGIC · 검증"}
+  };
+  var AV = {
+    me:      '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8.2" r="3.4" stroke="currentColor" stroke-width="2"/><path d="M5.4 19.6c1-3.5 3.5-5.3 6.6-5.3s5.6 1.8 6.6 5.3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    pickle:  '<svg viewBox="0 0 24 24"><path d="M13.7 2.8 7 13.2h4.3L9.9 21.2l7-10.6h-4.4l1.2-7.8Z" fill="currentColor"/></svg>',
+    muse:    '<svg viewBox="0 0 24 24"><path d="M12 2.4c.95 4.4 2.25 5.7 6.6 6.6-4.35.9-5.65 2.2-6.6 6.6-.95-4.4-2.25-5.7-6.6-6.6 4.35-.9 5.65-2.2 6.6-6.6Z" fill="currentColor"/><path d="M12.1 14.1c.5 2.2 1.15 2.85 3.35 3.35-2.2.5-2.85 1.15-3.35 3.35-.5-2.2-1.15-2.85-3.35-3.35 2.2-.5 2.85-1.15 3.35-3.35Z" fill="currentColor" opacity=".7"/></svg>',
+    chatgpt: '<svg viewBox="0 0 24 24" fill="none"><path d="M12 3.1 19.7 7.5v8.9L12 20.9 4.3 16.4V7.5L12 3.1Z" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>',
+    claude:  '<svg viewBox="0 0 24 24" fill="none"><circle cx="10.7" cy="10.7" r="5.9" stroke="currentColor" stroke-width="2.1"/><path d="m15.4 15.4 4.3 4.3" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/></svg>'
+  };
+  var HINTS = [
+    "세이프체크 첫 결제 전환율 올릴 다음 한 수",
+    "인스타 @safecheck_kr 팔로워 1천까지 가는 릴스 3편",
+    "미도폼아트 스마트스토어 노출·재구매 늘리기",
+    "하루비서 첫 유료 고객 만들기"
+  ];
+
+  var $ = function(s, r){ return (r||document).querySelector(s); };
+  var chatEl = $("#chat"), inputEl = $("#input"), sendBtn = $("#sendBtn"),
+      titleEl = $("#roomTitle"), membersEl = $("#members"), warnEl = $("#warn"),
+      sheetEl = $("#sheet"), sheetInner = $("#sheetInner"), toastEl = $("#toast");
+
+  var rooms = [], currentRoom = null, messages = [], busy = false, lastRound = null, typingEl = null, stick = true;
+
+  // ── 작은 도구 ─────────────────────────────────────────
+  function eager(tag, cls, text){
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function avatar(key, extra){
+    var d = eager("div", "av b-" + key + (extra ? " " + extra : ""));
+    d.innerHTML = AV[key] || AV.me;
+    return d;
+  }
+  var toastTimer = null;
+  function toast(text){
+    toastEl.textContent = text;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 2600);
+  }
+  function nearBottom(){
+    return chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight < 90;
+  }
+  function scrollDown(force){
+    if (force || stick) chatEl.scrollTop = chatEl.scrollHeight;
+  }
+  chatEl.addEventListener("scroll", function(){ stick = nearBottom(); });
+
+  async function postJSON(path, body){
+    var r = await fetch(path, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body || {})
+    });
+    var data = {};
+    try { data = await r.json(); } catch(e){ data = {}; }
+    if (!r.ok && data && !data.error) data.error = "요청이 실패했어요 (" + r.status + ")";
+    return data;
+  }
+  async function getJSON(path){
+    var r = await fetch(path, {headers: {"Accept": "application/json"}});
+    var data = {};
+    try { data = await r.json(); } catch(e){ data = {}; }
+    return data;
+  }
+
+  // ── 그리기 ───────────────────────────────────────────
+  function renderMembers(speaking){
+    membersEl.innerHTML = "";
+    var keys = ["me"].concat(ORDER);
+    keys.forEach(function(k){
+      var chip = eager("div", "chip" + (k === "me" ? " me-chip" : "") + (speaking === k ? " on" : ""));
+      var mini = eager("div", "mini av b-" + k);
+      mini.innerHTML = AV[k];
+      chip.appendChild(mini);
+      chip.appendChild(eager("span", null, SP[k].name));
+      membersEl.appendChild(chip);
+    });
+  }
+  function setSpeaking(key){
+    renderMembers(key);
+  }
+
+  function roundDivider(round){
+    return eager("div", "round-div", "ROUND " + round);
+  }
+
+  function messageNode(m){
+    if (m.role === "system"){
+      return eager("div", "sys", m.content);
+    }
+    if (m.role === "summary"){
+      var card = eager("div", "summary");
+      var head = eager("div", "sum-head");
+      head.appendChild(eager("span", null, "MEETING NOTES"));
+      head.appendChild(eager("span", null, "· ROUND " + (m.round || 0)));
+      card.appendChild(head);
+      card.appendChild(eager("div", "sum-body", m.content));
+      return card;
+    }
+    var isMe = m.role === "user";
+    var key = isMe ? "me" : (m.speaker || "claude");
+    var sp = SP[key] || SP.claude;
+    var row = eager("div", "msg" + (isMe ? " me" : " sp-" + key));
+    row.appendChild(avatar(key));
+    var body = eager("div", "body");
+    var meta = eager("div", "meta");
+    meta.appendChild(eager("span", "nm", sp.name));
+    if (sp.tag) meta.appendChild(eager("span", "tag", sp.tag));
+    body.appendChild(meta);
+    body.appendChild(eager("div", "bubble", m.content));
+    row.appendChild(body);
+    return row;
+  }
+
+  function renderChat(){
+    chatEl.innerHTML = "";
+    lastRound = null;
+    if (!messages.length){ return; }
+    var hasTalk = false;
+    messages.forEach(function(m){
+      if (m.role !== "system" && m.role !== "summary" && m.round && m.round !== lastRound){
+        lastRound = m.round;
+        chatEl.appendChild(roundDivider(m.round));
+      }
+      if (m.role !== "system") hasTalk = true;
+      chatEl.appendChild(messageNode(m));
+    });
+    if (!hasTalk){
+      var box = eager("div", "hints");
+      box.appendChild(eager("div", "lead", "이런 안건으로 시작해 볼까"));
+      HINTS.forEach(function(h){
+        var b = eager("button", "hint", h);
+        b.type = "button";
+        b.addEventListener("click", function(){ inputEl.value = h; autosize(); inputEl.focus(); });
+        box.appendChild(b);
+      });
+      chatEl.appendChild(box);
+    }
+    scrollDown(true);
+  }
+
+  function appendNode(node, round){
+    if (round && round !== lastRound && node.className !== "sys"){
+      lastRound = round;
+      chatEl.appendChild(roundDivider(round));
+    }
+    chatEl.appendChild(node);
+    scrollDown(false);
+  }
+  function appendMessage(m){ appendNode(messageNode(m), m.round); }
+
+  function showTyping(key){
+    hideTyping();
+    var sp = SP[key];
+    var row = eager("div", "msg typing sp-" + key + " t-" + key);
+    row.appendChild(avatar(key));
+    var body = eager("div", "body");
+    var meta = eager("div", "meta");
+    meta.appendChild(eager("span", "nm", sp.name + " 입력 중…"));
+    body.appendChild(meta);
+    var dots = eager("div", "bubble dots");
+    dots.innerHTML = "<i></i><i></i><i></i>";
+    body.appendChild(dots);
+    row.appendChild(body);
+    chatEl.appendChild(row);
+    typingEl = row;
+    scrollDown(false);
+  }
+  function hideTyping(){
+    if (typingEl && typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
+    typingEl = null;
+  }
+
+  function appendError(key, text, round, retry){
+    var row = eager("div", "msg err sp-" + key);
+    row.appendChild(avatar(key));
+    var body = eager("div", "body");
+    var b = eager("div", "bubble");
+    b.appendChild(eager("span", null, (SP[key] ? SP[key].name : "AI") + " — " + text));
+    if (retry){
+      var btn = eager("button", "retry", "다시");
+      btn.type = "button";
+      btn.addEventListener("click", function(){ row.parentNode && row.parentNode.removeChild(row); retry(); });
+      b.appendChild(btn);
+    }
+    body.appendChild(b);
+    row.appendChild(body);
+    appendNode(row, null);
+  }
+
+  // ── 방 ──────────────────────────────────────────────
+  function setTitle(title){ titleEl.textContent = title; }
+
+  async function openRoom(id, keepScroll){
+    currentRoom = id;
+    try { sessionStorage.setItem("council_room", id); } catch(e){}
+    var data = await getJSON("api/room/" + encodeURIComponent(id));
+    if (!data || !data.ok){
+      toast((data && data.error) || "안건 방을 열지 못했어요");
+      return;
+    }
+    setTitle(data.room.title);
+    messages = data.messages || [];
+    renderChat();
+    if (keepScroll) scrollDown(true);
+  }
+
+  function roomLabel(ts){
+    try {
+      var d = new Date(ts * 1000);
+      var mm = ("0" + (d.getMonth() + 1)).slice(-2);
+      var dd = ("0" + d.getDate()).slice(-2);
+      return mm + "." + dd;
+    } catch(e){ return ""; }
+  }
+
+  function openSheet(kind){
+    sheetInner.innerHTML = "";
+    var head = eager("div", "sheet-title");
+    head.appendChild(eager("h2", null, kind === "rooms" ? "안건 방" : (kind === "mention" ? "누구에게 물어볼까" : "새 안건")));
+
+    var close = eager("button", "icon-btn", "✕");
+    close.type = "button";
+    close.setAttribute("aria-label", "닫기");
+    close.addEventListener("click", closeSheet);
+    head.appendChild(close);
+    sheetInner.appendChild(head);
+
+    if (kind === "rooms"){
+      rooms.forEach(function(r){
+        var b = eager("button", "room-item" + (r.id === currentRoom ? " cur" : ""));
+        b.type = "button";
+        b.appendChild(eager("span", "rt", r.title));
+        b.appendChild(eager("span", "rd", roomLabel(r.created_at)));
+        b.addEventListener("click", function(){ closeSheet(); if (r.id !== currentRoom) openRoom(r.id); });
+        sheetInner.appendChild(b);
+      });
+      var form = eager("form", "new-form");
+      var inp = document.createElement("input");
+      inp.type = "text";
+      inp.placeholder = "새 안건 — 예: 12월 세이프체크 매출 300만원 만들기";
+      inp.maxLength = 120;
+      var go = eager("button", null, "열기");
+      go.type = "submit";
+      form.appendChild(inp);
+      form.appendChild(go);
+      form.addEventListener("submit", async function(e){
+        e.preventDefault();
+        var title = inp.value.trim();
+        if (!title){ inp.focus(); return; }
+        go.disabled = true;
+        var res = await postJSON("api/rooms", {title: title});
+        go.disabled = false;
+        if (!res || !res.ok){ toast((res && res.error) || "안건을 만들지 못했어요"); return; }
+        rooms.push({id: res.room.id, title: res.room.title, created_at: Date.now() / 1000});
+        closeSheet();
+        messages = [];
+        await openRoom(res.room.id);
+        setTitle(res.room.title);
+      });
+      sheetInner.appendChild(form);
+      setTimeout(function(){ inp.focus(); }, 120);
+    }
+
+    if (kind === "mention"){
+      ORDER.forEach(function(k){
+        var b = eager("button", "pick");
+        b.type = "button";
+        b.appendChild(avatar(k));
+        b.appendChild(eager("span", "pt", SP[k].name));
+        b.appendChild(eager("span", "pd", SP[k].tag));
+        b.addEventListener("click", function(){
+          closeSheet();
+          if (busy){ toast("아직 토론 중이야"); return; }
+          var text = inputEl.value.trim();
+          if (text) { sendWith(text, k); }
+          else { extraRound([k]); }
+        });
+        sheetInner.appendChild(b);
+      });
+      sheetInner.appendChild(eager("div", "lead", "지금 적어 둔 글이 있으면 그 글에, 없으면 이어서 그 한 명만 답해."));
+    }
+    sheetEl.classList.add("open");
+  }
+  function closeSheet(){ sheetEl.classList.remove("open"); }
+  sheetEl.addEventListener("click", function(e){
+    if (e.target && e.target.getAttribute && e.target.getAttribute("data-close")) closeSheet();
+  });
+
+  // ── 토론 실행 ────────────────────────────────────────
+  function parseMention(text){
+    var m = /^\s*@?\s*(피클|뮤즈|챗\s*gpt|챗지피티|클로드|pickle|muse|claude)/i.exec(text || "");
+    if (!m) return null;
+    var w = m[1].replace(/\s/g, "").toLowerCase();
+    if (w === "피클" || w === "pickle") return "pickle";
+    if (w === "뮤즈" || w === "muse") return "muse";
+    if (w === "클로드" || w === "claude") return "claude";
+    return "chatgpt";
+  }
+
+  function setBusy(on){
+    busy = on;
+    sendBtn.disabled = on;
+    $("#roundBtn").disabled = on;
+    $("#summaryBtn").disabled = on;
+    $("#mentionBtn").disabled = on;
+  }
+
+  async function runSpeakers(roomId, round, keys){
+    for (var i = 0; i < keys.length; i++){
+      var key = keys[i];
+      setSpeaking(key);
+      showTyping(key);
+      var res = null;
+      try {
+        res = await postJSON("api/turn", {room_id: roomId, speaker: key, round: round});
+      } catch(e){
+        res = {ok: false, error: "연결이 끊겼어요. 잠시 뒤 다시 시도해 줘.", code: "net"};
+      }
+      hideTyping();
+      if (res && res.ok && res.message){
+        appendMessage(res.message);
+      } else {
+        var code = res && res.code;
+        var msg = (res && res.error) || "답을 받지 못했어요.";
+        (function(k, r, m, c){
+          appendError(k, m, round, function(){
+            runSpeakers(roomId, round, [k]);
+          });
+        })(key, round, msg, code);
+        if (code === "council_disabled" || code === "council_forbidden"){
+          setSpeaking(null);
+          setBusy(false);
+          return;
+        }
+      }
+      setSpeaking(null);
+    }
+  }
+
+  async function sendWith(text, forceKey){
+    if (busy || !currentRoom) return;
+    var content = (text || "").trim();
+    if (!content) return;
+    setBusy(true);
+    inputEl.value = "";
+    autosize();
+    var res = null;
+    try {
+      res = await postJSON("api/user-message", {room_id: currentRoom, content: content});
+    } catch(e){
+      res = {ok: false, error: "연결이 끊겼어요."};
+    }
+    if (!res || !res.ok){
+      toast((res && res.error) || "보내지 못했어요");
+      inputEl.value = content;
+      autosize();
+      setBusy(false);
+      return;
+    }
+    appendMessage(res.message);
+    var mention = forceKey || parseMention(content);
+    var keys = mention ? [mention] : ORDER.slice();
+    await runSpeakers(currentRoom, res.round, keys);
+    setBusy(false);
+  }
+
+  async function extraRound(onlyKeys){
+    if (busy || !currentRoom) return;
+    setBusy(true);
+    var res = null;
+    try { res = await postJSON("api/round", {room_id: currentRoom}); }
+    catch(e){ res = {ok: false, error: "연결이 끊겼어요."}; }
+    if (!res || !res.ok){
+      toast((res && res.error) || "라운드를 열지 못했어요");
+      setBusy(false);
+      return;
+    }
+    var keys = onlyKeys || ORDER.slice();
+    await runSpeakers(currentRoom, res.round, keys);
+    setBusy(false);
+  }
+
+  async function makeSummary(){
+    if (busy || !currentRoom) return;
+    setBusy(true);
+    showTyping("claude");
+    var res = null;
+    try { res = await postJSON("api/summary", {room_id: currentRoom}); }
+    catch(e){ res = {ok: false, error: "연결이 끊겼어요."}; }
+    hideTyping();
+    if (res && res.ok && res.message){
+      appendMessage(res.message);
+    } else {
+      toast((res && res.error) || "회의록을 만들지 못했어요");
+    }
+    setBusy(false);
+  }
+
+  // ── 입력 ────────────────────────────────────────────
+  function autosize(){
+    inputEl.style.height = "auto";
+    inputEl.style.height = Math.min(132, inputEl.scrollHeight) + "px";
+  }
+  inputEl.addEventListener("input", autosize);
+  inputEl.addEventListener("keydown", function(e){
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter"){ e.preventDefault(); $("#composer").requestSubmit(); }
+  });
+  $("#composer").addEventListener("submit", function(e){
+    e.preventDefault();
+    sendWith(inputEl.value);
+  });
+  $("#roundBtn").addEventListener("click", function(){ extraRound(null); });
+  $("#mentionBtn").addEventListener("click", function(){ openSheet("mention"); });
+  $("#summaryBtn").addEventListener("click", makeSummary);
+  $("#roomPickBtn").addEventListener("click", function(){ openSheet("rooms"); });
+
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible" && currentRoom && !busy){
+      openRoom(currentRoom, true);
+    }
+  });
+
+  // ── 시작 ────────────────────────────────────────────
+  async function boot(){
+    var init = window.initialData || {};
+    rooms = init.rooms || [];
+    if (init.ai_ready === false) warnEl.hidden = false;
+    renderMembers(null);
+
+    var saved = null;
+    try { saved = sessionStorage.getItem("council_room"); } catch(e){}
+    var target = null;
+    if (saved && rooms.some(function(r){ return r.id === saved; })) target = saved;
+    if (!target && init.current_room && rooms.some(function(r){ return r.id === init.current_room; })) target = init.current_room;
+    if (!target && rooms.length) target = rooms[rooms.length - 1].id;
+
+    if (!target){
+      // 첫 화면: 서버가 방을 아직 못 만들었을 때만 직접 만든다.
+      var res = await postJSON("api/rooms", {title: "지금 우리 비즈니스·SNS 매출 10배 키우는 다음 한 수"});
+      if (res && res.ok){
+        rooms = [{id: res.room.id, title: res.room.title, created_at: Date.now() / 1000}];
+        target = res.room.id;
+      }
+    }
+    if (target) await openRoom(target);
+    autosize();
+  }
+  boot();
+})();
+</script>
+</body>
+</html>
